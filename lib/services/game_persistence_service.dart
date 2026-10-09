@@ -31,9 +31,9 @@ class GamePersistenceService {
     } else {
       _databaseName = 'production_inc_save.db';
     }
-    // Only use FFI for desktop platforms (Windows, macOS, Linux)
-    // Android and iOS have native SQLite support and should NOT use FFI
-    // Also use FFI for test environment
+    // Only use FFI for desktop platforms (Windows, macOS, Linux) and unit tests.
+    // Android and iOS have native SQLite support and use sqflite's native factory by default.
+    // Never reassign databaseFactory on mobile, as doing so triggers sqflite factory warnings.
     if (!kIsWeb &&
         (Platform.isWindows ||
             Platform.isMacOS ||
@@ -47,7 +47,9 @@ class GamePersistenceService {
         }
       }
       try {
-        databaseFactory = databaseFactoryFfi;
+        if (databaseFactory != databaseFactoryFfi) {
+          databaseFactory = databaseFactoryFfi;
+        }
         if (kDebugMode) {
           print('Using FFI database factory for desktop/test platform');
         }
@@ -55,21 +57,6 @@ class GamePersistenceService {
         if (kDebugMode) {
           print('Failed to initialize FFI database factory: $e');
         }
-      }
-    } else if (!kIsWeb) {
-      try {
-        databaseFactory = sqflite.databaseFactory;
-        if (kDebugMode) {
-          print('Using mobile database factory for mobile platform');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          print('Failed to initialize mobile database factory: $e');
-        }
-      }
-    } else {
-      if (kDebugMode) {
-        print('Using default database factory for web platform');
       }
     }
   }
@@ -92,11 +79,9 @@ class GamePersistenceService {
           sqfliteFfiInit();
         } catch (_) {}
         try {
-          databaseFactory = databaseFactoryFfi;
-        } catch (_) {}
-      } else if (!kIsWeb) {
-        try {
-          databaseFactory = sqflite.databaseFactory;
+          if (databaseFactory != databaseFactoryFfi) {
+            databaseFactory = databaseFactoryFfi;
+          }
         } catch (_) {}
       }
       final dbPath = await getDatabasesPath();
