@@ -45,6 +45,10 @@ Future<void> main() async {
 Future<String?> _findDatabase() async {
   // Common database locations
   final possiblePaths = [
+    // Dart FFI local development path (macOS/Linux/Windows)
+    path.join('.dart_tool', 'sqflite_common_ffi', 'databases', 'production_inc_save.db'),
+    // macOS Application Support
+    path.join(Platform.environment['HOME'] ?? '', 'Library', 'Containers', 'com.example.game1', 'Data', 'Documents', 'production_inc_save.db'),
     // Windows AppData
     path.join(Platform.environment['APPDATA'] ?? '', 'game1', 'databases', 'production_inc_save.db'),
     path.join(Platform.environment['LOCALAPPDATA'] ?? '', 'game1', 'databases', 'production_inc_save.db'),
@@ -73,10 +77,42 @@ Future<void> _checkGameState(Database db) async {
   }
   
   final state = result.first;
-  final money = state['money'] as double;
+  final money = (state['money'] as num?)?.toDouble() ?? 0.0;
   final lastSaved = state['last_saved'] as int?;
+  final autoBuyOwned = (state['auto_buy_machines_owned'] as int?) ?? 0;
+  final autoSellOwned = (state['auto_sell_machines_owned'] as int?) ?? 0;
   
   print('💰 Money: \$${money.toStringAsFixed(2)}');
+  print('🤖 Auto-Buy Machines Owned: $autoBuyOwned');
+  print('🛒 Auto-Sell Machines Owned: $autoSellOwned');
+  
+  // Check auto-build machines
+  try {
+    final autoBuildResult = await db.query('auto_build_machines');
+    print('🔨 Auto-Build Machines Owned:');
+    if (autoBuildResult.isEmpty) {
+      print('   None');
+    } else {
+      for (final row in autoBuildResult) {
+        print('   - ${row['tier']}: ${row['machine_count']}');
+      }
+    }
+  } catch (e) {
+    print('⚠️  Could not query auto_build_machines: $e');
+  }
+
+  // Check corporate_contracts completed_at column
+  try {
+    final contractColumns = await db.rawQuery('PRAGMA table_info(corporate_contracts)');
+    final colNames = contractColumns.map((c) => c['name'] as String).toSet();
+    if (colNames.contains('completed_at')) {
+      print('✅ corporate_contracts has completed_at column');
+    } else {
+      print('❌ ERROR: corporate_contracts is MISSING completed_at column!');
+    }
+  } catch (e) {
+    print('⚠️  Could not check corporate_contracts schema: $e');
+  }
   
   if (money < 0) {
     print('❌ ERROR: Negative money balance detected!');
@@ -302,7 +338,7 @@ Future<void> _analyzeTransactionFlow(Database db) async {
     
     var orderRevenue = 0.0;
     for (final item in items) {
-      final revenue = item['revenue'] as double;
+      final revenue = (item['revenue'] as num?)?.toDouble() ?? 0.0;
       orderRevenue += revenue;
     }
     

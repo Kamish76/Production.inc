@@ -364,7 +364,7 @@ class ProductionGameService extends ChangeNotifier {
       case AppLifecycleState.hidden:
         _isAppPaused = true;
         _pauseTimers();
-        _saveGameState(); // Save when app goes to background
+        unawaited(_saveGameState()); // Save when app goes to background
         break;
       case AppLifecycleState.resumed:
         _isAppPaused = false;
@@ -1367,6 +1367,10 @@ class ProductionGameService extends ChangeNotifier {
       // Check for newly unlocked products after material purchase (v1.5.0 bug fix)
       // This ensures that auto-buy machines trigger unlocks just like manual purchases
       _checkAndUpdateUnlocks();
+
+      // Mark dirty for persistence
+      _persistenceService.markDirty('materials');
+      _persistenceService.markDirty('game_state');
       
       notifyListeners();
 
@@ -1691,6 +1695,13 @@ class ProductionGameService extends ChangeNotifier {
         // Check for newly unlocked products after auto-build (v1.5.0 bug fix)
         // This ensures that auto-build machines trigger unlocks when products are built
         _checkAndUpdateUnlocks();
+
+        // Mark dirty for persistence
+        _persistenceService.markDirty('materials');
+        _persistenceService.markDirty('products');
+        _persistenceService.markDirty('productions');
+        _persistenceService.markDirty('automation');
+        _persistenceService.markDirty('game_state');
         
         notifyListeners();
         
@@ -2296,6 +2307,17 @@ class ProductionGameService extends ChangeNotifier {
       activeShippingOrders: results.activeShipping,
       shippingHistory: moneyAndHistory.history,
     );
+
+    if (results.completedTasks.isNotEmpty) {
+      _persistenceService.markDirty('products');
+      _persistenceService.markDirty('productions');
+    }
+    if (results.completedShipping.isNotEmpty) {
+      _persistenceService.markDirty('shipping');
+      _persistenceService.markDirty('contracts');
+      _persistenceService.markDirty('reputation');
+      _persistenceService.markDirty('game_state');
+    }
   }
 
   /// Add completed production tasks to product inventory
@@ -2762,6 +2784,7 @@ class ProductionGameService extends ChangeNotifier {
   void toggleAutoBuy() {
     _state = _state.copyWith(autoBuyEnabled: !_state.autoBuyEnabled);
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3064,6 +3087,7 @@ class ProductionGameService extends ChangeNotifier {
     notifyListeners();
 
     _persistenceService.markDirty('game_state');
+    _persistenceService.markDirty('automation');
     await _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3102,6 +3126,7 @@ class ProductionGameService extends ChangeNotifier {
 
     notifyListeners();
     _persistenceService.markDirty('game_state');
+    _persistenceService.markDirty('automation');
     await _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3310,6 +3335,7 @@ class ProductionGameService extends ChangeNotifier {
     final newCapacity = _state.autoBuyResourceCapacity + AutoBuyConstants.capacityIncrement;
     _state = _state.copyWith(autoBuyResourceCapacity: newCapacity);
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3323,6 +3349,7 @@ class ProductionGameService extends ChangeNotifier {
       final newCapacity = _state.autoBuyResourceCapacity - AutoBuyConstants.capacityIncrement;
       _state = _state.copyWith(autoBuyResourceCapacity: newCapacity);
       notifyListeners();
+      _persistenceService.markDirty('automation');
       _saveGameStateOptimized();
 
       if (kDebugMode) {
@@ -3382,6 +3409,7 @@ class ProductionGameService extends ChangeNotifier {
     _recalculateQueueStartTimes(tier);
     
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3435,6 +3463,7 @@ class ProductionGameService extends ChangeNotifier {
     
     _state = _state.copyWith(autoBuildProductCapacity: newCapacities);
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
 
     if (kDebugMode) {
@@ -3451,6 +3480,7 @@ class ProductionGameService extends ChangeNotifier {
       
       _state = _state.copyWith(autoBuildProductCapacity: newCapacities);
       notifyListeners();
+      _persistenceService.markDirty('automation');
       _saveGameStateOptimized();
 
       if (kDebugMode) {
@@ -3583,6 +3613,7 @@ class ProductionGameService extends ChangeNotifier {
       currentMap[tier] = currentList;
       _state = _state.copyWith(autoBuildPriorityOrder: currentMap);
       notifyListeners();
+      _persistenceService.markDirty('automation');
       _saveGameStateOptimized();
       if (kDebugMode) {
         GameLogger.info('Auto-build ($tier): Pinned product $productId (Rank #${currentList.length})');
@@ -3602,6 +3633,7 @@ class ProductionGameService extends ChangeNotifier {
       currentMap[tier] = currentList;
       _state = _state.copyWith(autoBuildPriorityOrder: currentMap);
       notifyListeners();
+      _persistenceService.markDirty('automation');
       _saveGameStateOptimized();
       if (kDebugMode) {
         GameLogger.info('Auto-build ($tier): Unpinned product $productId');
@@ -3635,6 +3667,7 @@ class ProductionGameService extends ChangeNotifier {
 
     _state = _state.copyWith(autoBuildPriorityOrder: currentMap);
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
   }
 
@@ -3652,6 +3685,7 @@ class ProductionGameService extends ChangeNotifier {
     currentMap[tier] = currentList;
     _state = _state.copyWith(autoBuildPriorityOrder: currentMap);
     notifyListeners();
+    _persistenceService.markDirty('automation');
     _saveGameStateOptimized();
   }
 
@@ -3662,6 +3696,7 @@ class ProductionGameService extends ChangeNotifier {
       currentMap[tier] = const [];
       _state = _state.copyWith(autoBuildPriorityOrder: currentMap);
       notifyListeners();
+      _persistenceService.markDirty('automation');
       _saveGameStateOptimized();
       if (kDebugMode) {
         GameLogger.info('Auto-build ($tier): Cleared all pinned products');

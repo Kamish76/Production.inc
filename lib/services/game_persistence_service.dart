@@ -1092,7 +1092,7 @@ class GamePersistenceService {
     }
   }
 
-  /// Verify database integrity on open
+  /// Verify database integrity on open and self-heal missing schema elements
   Future<void> _verifyDatabaseIntegrity(Database db) async {
     try {
       // Quick integrity check
@@ -1100,6 +1100,16 @@ class GamePersistenceService {
       if (result.isNotEmpty && result.first.values.first != 'ok') {
         if (kDebugMode) {
           print('Database integrity check failed');
+        }
+      }
+
+      // Configure WAL mode and NORMAL synchronous for crash safety and rapid transactions
+      try {
+        await db.execute('PRAGMA journal_mode = WAL;');
+        await db.execute('PRAGMA synchronous = NORMAL;');
+      } catch (e) {
+        if (kDebugMode) {
+          print('Notice setting WAL journal mode: $e');
         }
       }
 
@@ -1128,33 +1138,197 @@ class GamePersistenceService {
         }
       }
 
-      // Verify game_state has required columns for auto-buy (v1.5.0)
-      final tableInfo = await db.rawQuery('PRAGMA table_info(game_state)');
-      final existingColumns = tableInfo.map((row) => row['name'] as String).toSet();
-      
-      final requiredAutoColumns = {
-        'auto_buy_machines_owned',
-        'auto_buy_enabled',
-        'auto_buy_last_tick',
-        'auto_buy_resource_capacity',
-      };
-      
-      bool missingColumns = false;
-      for (final column in requiredAutoColumns) {
-        if (!existingColumns.contains(column)) {
-          missingColumns = true;
-          if (kDebugMode) {
-            print('Database verification: Missing column $column, will attempt fix');
-          }
+      // Ensure optional / tiered feature tables exist safely
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_machines (
+          tier TEXT PRIMARY KEY,
+          machine_count INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_enabled (
+          tier TEXT PRIMARY KEY,
+          enabled INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_last_tick (
+          tier TEXT PRIMARY KEY,
+          last_tick INTEGER
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_capacity (
+          tier TEXT PRIMARY KEY,
+          capacity INTEGER NOT NULL DEFAULT 10
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_throughput (
+          tier TEXT PRIMARY KEY,
+          level INTEGER NOT NULL DEFAULT 1
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_build_priority (
+          tier TEXT NOT NULL,
+          product_id TEXT NOT NULL,
+          priority_order INTEGER NOT NULL,
+          PRIMARY KEY (tier, product_id)
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS corporate_contracts (
+          id TEXT PRIMARY KEY,
+          client_id TEXT NOT NULL,
+          title TEXT NOT NULL,
+          description TEXT NOT NULL,
+          contract_type TEXT NOT NULL DEFAULT 'retail',
+          target_product_id TEXT,
+          required_quantity INTEGER,
+          delivered_quantity INTEGER DEFAULT 0,
+          required_products TEXT,
+          cash_reward REAL NOT NULL,
+          rep_reward INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          status TEXT NOT NULL,
+          created_at INTEGER NOT NULL,
+          shipping_order_id TEXT,
+          completed_at INTEGER
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS client_reputation (
+          client_id TEXT PRIMARY KEY,
+          reputation INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS researched_technologies (
+          tech_id TEXT PRIMARY KEY,
+          level INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS prestige_perks (
+          perk_id TEXT PRIMARY KEY,
+          unlocked_at INTEGER NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS redeemed_codes (
+          code TEXT PRIMARY KEY,
+          redeemed_at INTEGER NOT NULL
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_sell_whitelist (
+          product_id TEXT PRIMARY KEY
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS auto_sell_log (
+          id TEXT PRIMARY KEY,
+          timestamp INTEGER NOT NULL,
+          action_type TEXT NOT NULL,
+          title TEXT NOT NULL,
+          items TEXT NOT NULL,
+          total_revenue REAL NOT NULL,
+          client_or_batch_name TEXT
+        )
+      ''');
+
+      // Verify and self-heal corporate_contracts columns (specifically completed_at)
+      final contractCols = (await db.rawQuery('PRAGMA table_info(corporate_contracts)'))
+          .map((row) => row['name'] as String)
+          .toSet();
+      if (!contractCols.contains('completed_at')) {
+        try {
+          await db.execute('ALTER TABLE corporate_contracts ADD COLUMN completed_at INTEGER');
+          if (kDebugMode) print('Auto-migrated: added completed_at to corporate_contracts');
+        } catch (e) {
+          if (kDebugMode) print('Notice adding completed_at: $e');
         }
       }
-      
-      // If columns are missing, run migration 6 to add them
-      if (missingColumns) {
-        if (kDebugMode) {
-          print('Applying schema fix for auto-buy columns...');
+      if (!contractCols.contains('contract_type')) {
+        try {
+          await db.execute('ALTER TABLE corporate_contracts ADD COLUMN contract_type TEXT NOT NULL DEFAULT "retail"');
+        } catch (_) {}
+      }
+      if (!contractCols.contains('required_products')) {
+        try {
+          await db.execute('ALTER TABLE corporate_contracts ADD COLUMN required_products TEXT');
+        } catch (_) {}
+      }
+      if (!contractCols.contains('shipping_order_id')) {
+        try {
+          await db.execute('ALTER TABLE corporate_contracts ADD COLUMN shipping_order_id TEXT');
+        } catch (_) {}
+      }
+
+      // Verify and self-heal active_productions columns
+      final prodCols = (await db.rawQuery('PRAGMA table_info(active_productions)'))
+          .map((row) => row['name'] as String)
+          .toSet();
+      if (!prodCols.contains('is_queued')) {
+        try {
+          await db.execute('ALTER TABLE active_productions ADD COLUMN is_queued INTEGER DEFAULT 0');
+        } catch (_) {}
+      }
+
+      // Verify and self-heal active_shipping_orders columns
+      final shipCols = (await db.rawQuery('PRAGMA table_info(active_shipping_orders)'))
+          .map((row) => row['name'] as String)
+          .toSet();
+      if (!shipCols.contains('contract_id')) {
+        try {
+          await db.execute('ALTER TABLE active_shipping_orders ADD COLUMN contract_id TEXT');
+        } catch (_) {}
+      }
+
+      // Verify game_state has all required columns across versions
+      final tableInfo = await db.rawQuery('PRAGMA table_info(game_state)');
+      final existingColumns = tableInfo.map((row) => row['name'] as String).toSet();
+
+      final requiredGameStateColumns = {
+        'auto_buy_machines_owned': 'INTEGER DEFAULT 0',
+        'auto_buy_enabled': 'INTEGER DEFAULT 0',
+        'auto_buy_last_tick': 'INTEGER',
+        'auto_buy_resource_capacity': 'INTEGER DEFAULT 10',
+        'auto_buy_intake_level': 'INTEGER NOT NULL DEFAULT 1',
+        'auto_ship_retail': 'INTEGER NOT NULL DEFAULT 0',
+        'auto_ship_manufacturing': 'INTEGER NOT NULL DEFAULT 0',
+        'auto_sell_machines_owned': 'INTEGER NOT NULL DEFAULT 0',
+        'auto_sell_enabled': 'INTEGER NOT NULL DEFAULT 0',
+        'auto_sell_throughput_level': 'INTEGER NOT NULL DEFAULT 1',
+        'auto_sell_batch_dispatch': 'INTEGER NOT NULL DEFAULT 1',
+        'auto_sell_fulfill_contracts': 'INTEGER NOT NULL DEFAULT 1',
+        'auto_sell_min_reserve': 'INTEGER NOT NULL DEFAULT 0',
+        'factory_tier': 'INTEGER NOT NULL DEFAULT 1',
+        'fleet_tier': 'INTEGER NOT NULL DEFAULT 1',
+        'research_points': 'INTEGER NOT NULL DEFAULT 0',
+        'overclock_active': 'INTEGER NOT NULL DEFAULT 0',
+        'maintenance_wear': 'REAL NOT NULL DEFAULT 1.0',
+        'prestige_count': 'INTEGER NOT NULL DEFAULT 0',
+        'golden_shares': 'INTEGER NOT NULL DEFAULT 0',
+        'lifetime_golden_shares': 'INTEGER NOT NULL DEFAULT 0',
+        'lifetime_revenue': 'REAL NOT NULL DEFAULT 0.0',
+        'lifetime_units_shipped': 'INTEGER NOT NULL DEFAULT 0',
+      };
+
+      for (final entry in requiredGameStateColumns.entries) {
+        if (!existingColumns.contains(entry.key)) {
+          try {
+            await db.execute('ALTER TABLE game_state ADD COLUMN ${entry.key} ${entry.value}');
+            if (kDebugMode) {
+              print('Auto-migrated: added column ${entry.key} to game_state');
+            }
+          } catch (e) {
+            if (kDebugMode) {
+              print('Warning adding column ${entry.key}: $e');
+            }
+          }
         }
-        await _migrateToVersion6(db);
       }
     } catch (e) {
       if (kDebugMode) {
@@ -1471,37 +1645,42 @@ class GamePersistenceService {
     });
   }
 
+  /// Build complete game_state column map to ensure all state fields are consistently persisted
+  Map<String, dynamic> _buildGameStateMap(GameState state) {
+    return {
+      'money': state.money,
+      'last_saved': DateTime.now().millisecondsSinceEpoch,
+      'auto_buy_machines_owned': state.autoBuyMachinesOwned,
+      'auto_buy_enabled': state.autoBuyEnabled ? 1 : 0,
+      'auto_buy_last_tick': state.lastAutoBuyTick?.millisecondsSinceEpoch,
+      'auto_buy_resource_capacity': state.autoBuyResourceCapacity,
+      'auto_buy_intake_level': state.autoBuyIntakeLevel,
+      'auto_ship_retail': state.autoShipRetail ? 1 : 0,
+      'auto_ship_manufacturing': state.autoShipManufacturing ? 1 : 0,
+      'auto_sell_machines_owned': state.autoSellMachinesOwned,
+      'auto_sell_enabled': state.autoSellEnabled ? 1 : 0,
+      'auto_sell_throughput_level': state.autoSellThroughputLevel,
+      'auto_sell_batch_dispatch': state.autoSellBatchDispatch ? 1 : 0,
+      'auto_sell_fulfill_contracts': state.autoSellFulfillContracts ? 1 : 0,
+      'auto_sell_min_reserve': state.autoSellMinReserve,
+      'factory_tier': state.factoryTier,
+      'fleet_tier': state.fleetTier,
+      'research_points': state.researchPoints,
+      'overclock_active': state.overclockActive ? 1 : 0,
+      'maintenance_wear': state.maintenanceWear,
+      'prestige_count': state.prestigeCount,
+      'golden_shares': state.goldenShares,
+      'lifetime_golden_shares': state.lifetimeGoldenShares,
+      'lifetime_revenue': state.lifetimeRevenue,
+      'lifetime_units_shipped': state.lifetimeUnitsShipped,
+    };
+  }
+
   /// Save core game state (money, last saved time, auto-buy state, fleet tier, research, prestige)
   Future<void> _saveCoreGameState(DatabaseExecutor txn, GameState state) async {
     await txn.update(
       'game_state',
-      {
-        'money': state.money,
-        'last_saved': DateTime.now().millisecondsSinceEpoch,
-        'auto_buy_machines_owned': state.autoBuyMachinesOwned,
-        'auto_buy_enabled': state.autoBuyEnabled ? 1 : 0,
-        'auto_buy_last_tick': state.lastAutoBuyTick?.millisecondsSinceEpoch,
-        'auto_buy_resource_capacity': state.autoBuyResourceCapacity,
-        'auto_buy_intake_level': state.autoBuyIntakeLevel,
-        'auto_ship_retail': state.autoShipRetail ? 1 : 0,
-        'auto_ship_manufacturing': state.autoShipManufacturing ? 1 : 0,
-        'auto_sell_machines_owned': state.autoSellMachinesOwned,
-        'auto_sell_enabled': state.autoSellEnabled ? 1 : 0,
-        'auto_sell_throughput_level': state.autoSellThroughputLevel,
-        'auto_sell_batch_dispatch': state.autoSellBatchDispatch ? 1 : 0,
-        'auto_sell_fulfill_contracts': state.autoSellFulfillContracts ? 1 : 0,
-        'auto_sell_min_reserve': state.autoSellMinReserve,
-        'factory_tier': state.factoryTier,
-        'fleet_tier': state.fleetTier,
-        'research_points': state.researchPoints,
-        'overclock_active': state.overclockActive ? 1 : 0,
-        'maintenance_wear': state.maintenanceWear,
-        'prestige_count': state.prestigeCount,
-        'golden_shares': state.goldenShares,
-        'lifetime_golden_shares': state.lifetimeGoldenShares,
-        'lifetime_revenue': state.lifetimeRevenue,
-        'lifetime_units_shipped': state.lifetimeUnitsShipped,
-      },
+      _buildGameStateMap(state),
       where: 'id = ?',
       whereArgs: [1],
     );
@@ -1751,7 +1930,7 @@ class GamePersistenceService {
       );
     }
 
-    final money = gameStateResult.first['money'] as double;
+    final money = (gameStateResult.first['money'] as num?)?.toDouble() ?? 100.0;
     
     // Load auto-buy state from game_state table
     final row = gameStateResult.first;
@@ -1881,7 +2060,8 @@ class GamePersistenceService {
           startTime: DateTime.fromMillisecondsSinceEpoch(
             row['start_time'] as int,
           ),
-          durationSeconds: row['duration_seconds'] as double,
+          durationSeconds:
+              (row['duration_seconds'] as num?)?.toDouble() ?? 0.0,
           quantity: row['quantity'] as int,
           isQueued: (row['is_queued'] as int?) == 1,
         ),
@@ -2042,8 +2222,10 @@ class GamePersistenceService {
           startTime: DateTime.fromMillisecondsSinceEpoch(
             orderRow['start_time'] as int,
           ),
-          totalShippingTime: orderRow['total_shipping_time'] as double,
-          totalRevenue: orderRow['total_revenue'] as double,
+          totalShippingTime:
+              (orderRow['total_shipping_time'] as num?)?.toDouble() ?? 0.0,
+          totalRevenue:
+              (orderRow['total_revenue'] as num?)?.toDouble() ?? 0.0,
           contractId: orderRow['contract_id'] as String?,
         ),
       );
@@ -2084,7 +2266,8 @@ class GamePersistenceService {
           completedTime: DateTime.fromMillisecondsSinceEpoch(
             historyRow['completed_time'] as int,
           ),
-          totalRevenue: historyRow['total_revenue'] as double,
+          totalRevenue:
+              (historyRow['total_revenue'] as num?)?.toDouble() ?? 0.0,
         ),
       );
     }
@@ -2096,7 +2279,19 @@ class GamePersistenceService {
   Future<void> _saveContracts(DatabaseExecutor txn, GameState state) async {
     await txn.delete('corporate_contracts');
     for (final contract in state.corporateContracts) {
-      await txn.insert('corporate_contracts', contract.toMap());
+      final map = contract.toMap();
+      try {
+        await txn.insert('corporate_contracts', map);
+      } catch (e) {
+        // Defensive fallback: if the database schema is missing completed_at or another column,
+        // retry without completed_at to prevent transaction rollback
+        if (map.containsKey('completed_at')) {
+          final fallbackMap = Map<String, dynamic>.from(map)..remove('completed_at');
+          await txn.insert('corporate_contracts', fallbackMap);
+        } else {
+          rethrow;
+        }
+      }
     }
   }
 
@@ -2455,20 +2650,7 @@ class GamePersistenceService {
       // Always update core game state
       await txn.update(
         'game_state',
-        {
-          'money': state.money,
-          'last_saved': DateTime.now().millisecondsSinceEpoch,
-          'factory_tier': state.factoryTier,
-          'fleet_tier': state.fleetTier,
-          'research_points': state.researchPoints,
-          'overclock_active': state.overclockActive ? 1 : 0,
-          'maintenance_wear': state.maintenanceWear,
-          'prestige_count': state.prestigeCount,
-          'golden_shares': state.goldenShares,
-          'lifetime_golden_shares': state.lifetimeGoldenShares,
-          'lifetime_revenue': state.lifetimeRevenue,
-          'lifetime_units_shipped': state.lifetimeUnitsShipped,
-        },
+        _buildGameStateMap(state),
         where: 'id = ?',
         whereArgs: [1],
       );
@@ -2550,26 +2732,7 @@ class GamePersistenceService {
       // Update core game state
       await txn.update(
         'game_state',
-        {
-          'money': state.money,
-          'last_saved': DateTime.now().millisecondsSinceEpoch,
-          'auto_sell_machines_owned': state.autoSellMachinesOwned,
-          'auto_sell_enabled': state.autoSellEnabled ? 1 : 0,
-          'auto_sell_throughput_level': state.autoSellThroughputLevel,
-          'auto_sell_batch_dispatch': state.autoSellBatchDispatch ? 1 : 0,
-          'auto_sell_fulfill_contracts': state.autoSellFulfillContracts ? 1 : 0,
-          'auto_sell_min_reserve': state.autoSellMinReserve,
-          'factory_tier': state.factoryTier,
-          'fleet_tier': state.fleetTier,
-          'research_points': state.researchPoints,
-          'overclock_active': state.overclockActive ? 1 : 0,
-          'maintenance_wear': state.maintenanceWear,
-          'prestige_count': state.prestigeCount,
-          'golden_shares': state.goldenShares,
-          'lifetime_golden_shares': state.lifetimeGoldenShares,
-          'lifetime_revenue': state.lifetimeRevenue,
-          'lifetime_units_shipped': state.lifetimeUnitsShipped,
-        },
+        _buildGameStateMap(state),
         where: 'id = ?',
         whereArgs: [1],
       );
@@ -2741,16 +2904,10 @@ class GamePersistenceService {
     Transaction txn,
     GameState state,
   ) async {
-    // Update auto-buy data in core game state
+    // Update automation data in core game state
     await txn.update(
       'game_state',
-      {
-        'auto_buy_machines_owned': state.autoBuyMachinesOwned,
-        'auto_buy_enabled': state.autoBuyEnabled ? 1 : 0,
-        'auto_buy_last_tick': state.lastAutoBuyTick?.millisecondsSinceEpoch,
-        'auto_buy_resource_capacity': state.autoBuyResourceCapacity,
-        'auto_buy_intake_level': state.autoBuyIntakeLevel,
-      },
+      _buildGameStateMap(state),
       where: 'id = ?',
       whereArgs: [1],
     );
@@ -2823,82 +2980,12 @@ class GamePersistenceService {
   Future<void> verifyAndFixSchema() async {
     try {
       final db = await database;
-      
       if (kDebugMode) {
-        print('=== Starting manual schema verification ===');
+        print('=== Starting manual schema verification and repair ===');
       }
-      
-      // Check game_state table columns
-      final tableInfo = await db.rawQuery('PRAGMA table_info(game_state)');
-      final existingColumns = tableInfo.map((row) => row['name'] as String).toSet();
-      
+      await _verifyDatabaseIntegrity(db);
       if (kDebugMode) {
-        print('Existing game_state columns: ${existingColumns.join(", ")}');
-      }
-      
-      // Required columns for auto-buy
-      final requiredColumns = {
-        'auto_buy_machines_owned',
-        'auto_buy_enabled',
-        'auto_buy_last_tick',
-        'auto_buy_resource_capacity',
-      };
-      
-      bool needsFix = false;
-      for (final column in requiredColumns) {
-        if (!existingColumns.contains(column)) {
-          needsFix = true;
-          if (kDebugMode) {
-            print('Missing column: $column');
-          }
-        }
-      }
-      
-      if (needsFix) {
-        if (kDebugMode) {
-          print('Schema incomplete, running migration to version 6...');
-        }
-        await _migrateToVersion6(db);
-        if (kDebugMode) {
-          print('Schema fix completed');
-        }
-      } else {
-        if (kDebugMode) {
-          print('Schema is complete, no fixes needed');
-        }
-      }
-      
-      // Verify auto-build tables exist
-      final tables = await db.rawQuery(
-        "SELECT name FROM sqlite_master WHERE type='table'",
-      );
-      final existingTables = tables.map((t) => t['name'] as String).toSet();
-      
-      final requiredTables = [
-        'auto_build_machines',
-        'auto_build_enabled',
-        'auto_build_last_tick',
-        'auto_build_capacity',
-        'auto_build_throughput',
-        'auto_build_priority',
-        'redeemed_codes',
-      ];
-      
-      for (final table in requiredTables) {
-        if (!existingTables.contains(table)) {
-          if (kDebugMode) {
-            print('Missing table: $table, creating table');
-          }
-          if (table == 'redeemed_codes') {
-            await _migrateToVersion14(db);
-          } else if (table == 'auto_build_priority') {
-            await _migrateToVersion17(db);
-          }
-        }
-      }
-      
-      if (kDebugMode) {
-        print('=== Schema verification complete ===');
+        print('=== Schema verification and repair complete ===');
       }
     } catch (e) {
       if (kDebugMode) {

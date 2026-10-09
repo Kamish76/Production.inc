@@ -215,5 +215,94 @@ void main() {
         await persistenceService.dispose();
       }
     });
+
+    test('should save and load machines and contracts with saveGameStateOptimized', () async {
+      final persistenceService = GamePersistenceService();
+
+      try {
+        final now = DateTime.now();
+        final testState = GameState(
+          money: 7500.0,
+          autoBuyMachinesOwned: 4,
+          autoBuyEnabled: true,
+          autoBuyResourceCapacity: 25,
+          autoBuyIntakeLevel: 2,
+          autoSellMachinesOwned: 3,
+          autoSellEnabled: true,
+          autoSellThroughputLevel: 2,
+          autoBuildMachinesOwned: {'basicParts': 2, 'electronics': 1},
+          autoBuildEnabled: {'basicParts': true, 'electronics': true},
+          autoBuildProductCapacity: {'basicParts': 30, 'electronics': 20},
+          autoBuildThroughputLevel: {'basicParts': 2, 'electronics': 1},
+          autoBuildPriorityOrder: {
+            'basicParts': ['gear', 'wire'],
+          },
+          corporateContracts: [
+            CorporateContract(
+              id: 'contract_test_1',
+              clientId: 'client_apex',
+              title: 'Apex Supply',
+              description: 'Urgent parts shipment',
+              contractType: 'retail',
+              targetProductId: 'box',
+              requiredQuantity: 10,
+              deliveredQuantity: 10,
+              cashReward: 500.0,
+              repReward: 20,
+              expiresAt: now.add(const Duration(hours: 2)),
+              status: ContractStatus.completed,
+              createdAt: now.subtract(const Duration(hours: 1)),
+              completedAt: now,
+            ),
+          ],
+        );
+
+        // Save using saveGameStateOptimized
+        await persistenceService.saveGameStateOptimized(testState);
+
+        // Load back
+        final loadedState = await persistenceService.loadGameState();
+
+        // Verify all machine counts and states
+        expect(loadedState.money, equals(7500.0));
+        expect(loadedState.autoBuyMachinesOwned, equals(4));
+        expect(loadedState.autoBuyEnabled, isTrue);
+        expect(loadedState.autoBuyResourceCapacity, equals(25));
+        expect(loadedState.autoBuyIntakeLevel, equals(2));
+        expect(loadedState.autoSellMachinesOwned, equals(3));
+        expect(loadedState.autoSellEnabled, isTrue);
+        expect(loadedState.autoSellThroughputLevel, equals(2));
+        expect(loadedState.autoBuildMachinesOwned['basicParts'], equals(2));
+        expect(loadedState.autoBuildMachinesOwned['electronics'], equals(1));
+        expect(loadedState.autoBuildEnabled['basicParts'], isTrue);
+        expect(loadedState.autoBuildProductCapacity['basicParts'], equals(30));
+        expect(loadedState.autoBuildThroughputLevel['basicParts'], equals(2));
+        expect(loadedState.autoBuildPriorityOrder['basicParts'], equals(['gear', 'wire']));
+
+        // Verify contract persistence including completedAt
+        expect(loadedState.corporateContracts.length, equals(1));
+        final contract = loadedState.corporateContracts.first;
+        expect(contract.id, equals('contract_test_1'));
+        expect(contract.status, equals(ContractStatus.completed));
+        expect(contract.completedAt, isNotNull);
+
+        // Test incremental save after modifying machine counts
+        final updatedState = loadedState.copyWith(
+          autoBuyMachinesOwned: 5,
+          autoSellMachinesOwned: 4,
+          autoBuildMachinesOwned: {'basicParts': 3, 'electronics': 1},
+        );
+
+        persistenceService.markDirty('automation');
+        await persistenceService.saveGameStateOptimized(updatedState);
+
+        final reloadedState = await persistenceService.loadGameState();
+        expect(reloadedState.autoBuyMachinesOwned, equals(5));
+        expect(reloadedState.autoSellMachinesOwned, equals(4));
+        expect(reloadedState.autoBuildMachinesOwned['basicParts'], equals(3));
+      } finally {
+        await persistenceService.dispose();
+      }
+    });
   });
 }
