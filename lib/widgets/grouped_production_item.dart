@@ -143,8 +143,8 @@ class GroupedProductionItem extends StatelessWidget {
                     const SizedBox(width: 3),
                     Text(
                       groupedProduction.queuedCount > 0
-                          ? '${groupedProduction.activeCount} Active • ${groupedProduction.queuedCount} Queued (Lv.${groupedProduction.throughputLevel})'
-                          : '${groupedProduction.activeCount} Active Parallel (Lv.${groupedProduction.throughputLevel})',
+                          ? '${groupedProduction.activeCount} Active • ${groupedProduction.queuedCount} Queued (Batch Lv.${groupedProduction.throughputLevel})'
+                          : '${groupedProduction.activeCount} Active (Batch Lv.${groupedProduction.throughputLevel})',
                       style: const TextStyle(
                         color: Colors.amberAccent,
                         fontSize: 10,

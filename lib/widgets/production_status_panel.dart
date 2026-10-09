@@ -162,9 +162,9 @@ class _ProductionStatusPanelState extends State<ProductionStatusPanel> {
       final productId = entry.key;
       final tasks = entry.value;
 
-      final quantity = tasks.length;
-      final activeCount = tasks.where((t) => !t.isQueued).length;
-      final queuedCount = tasks.where((t) => t.isQueued).length;
+      final quantity = tasks.fold<int>(0, (sum, task) => sum + (task.quantity as int));
+      final activeCount = tasks.where((t) => !t.isQueued).fold<int>(0, (sum, task) => sum + (task.quantity as int));
+      final queuedCount = tasks.where((t) => t.isQueued).fold<int>(0, (sum, task) => sum + (task.quantity as int));
 
       final product = widget.gameService.getProduct(productId);
       final tier = product?.levelId.name ?? 'basicParts';

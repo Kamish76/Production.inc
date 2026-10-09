@@ -192,18 +192,16 @@ class MachineCard extends StatelessWidget {
     final throughputLevel = gameService.getAutoBuildThroughputLevel(tier);
     final throughputCost = gameService.getAutoBuildThroughputUpgradeCost(tier);
     final canUpgradeThroughput = state.money >= throughputCost;
-    final throughputLabel = '$throughputLevel Items/Tick';
+    final throughputLabel = '$throughputLevel Items/Batch';
 
     final effectiveColor = accentColor ?? _defaultColorForTier(tier);
     final effectiveIcon = icon ?? _defaultIconForTier(tier);
     final effectiveSubtitle = subtitle ?? _defaultSubtitleForTier(tier);
 
-    final totalThroughput = machineCount * throughputLevel;
-
     String telemetry;
     if (machineCount > 0) {
       if (isEnabled) {
-        telemetry = 'Building $totalThroughput products every ${AutoBuildConstants.tickIntervalSeconds}s (active)';
+        telemetry = 'Enqueue: $machineCount units / ${AutoBuildConstants.tickIntervalSeconds}s • Throughput: $throughputLevel units / completion (active)';
       } else {
         telemetry = 'Offline - Auto-build is paused';
       }

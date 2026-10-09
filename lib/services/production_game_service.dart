@@ -1256,17 +1256,8 @@ class ProductionGameService extends ChangeNotifier {
     ProductionTask task,
     List<ProductionTask> activeTasks,
   ) {
-    // Determine max parallel for this product's tier
-    int maxParallel = 1;
-    final product = GameData.getProduct(task.productId);
-    if (product != null) {
-      final tier = product.levelId.name;
-      final autoBuildEnabled = _state.autoBuildEnabled[tier] ?? false;
-      final machinesOwned = _state.autoBuildMachinesOwned[tier] ?? 0;
-      if (autoBuildEnabled && machinesOwned > 0) {
-        maxParallel = machinesOwned * getAutoBuildThroughputLevel(tier);
-      }
-    }
+    // Each product type runs one active batch at a time (sequential per product)
+    const int maxParallel = 1;
 
     // Count how many active tracks are running for this product
     final activeCount = activeTasks.where(
@@ -1488,7 +1479,7 @@ class ProductionGameService extends ChangeNotifier {
         queuedProductCounts[task.productId] = (queuedProductCounts[task.productId] ?? 0) + task.quantity;
       }
       
-      final throughputLevel = getAutoBuildThroughputLevel(tier);
+      final throughputLevel = math.max(1, getAutoBuildThroughputLevel(tier));
       final result = machine_builder.performAutoBuildTick(
         productInventory: productsCopy,
         materialInventory: materialsCopy,
@@ -1496,7 +1487,7 @@ class ProductionGameService extends ChangeNotifier {
         unlockedProducts: unlockedProducts,
         queuedProductCounts: queuedProductCounts,
         machinesEnabled: machineCount,
-        buildsPerMachinePerTick: throughputLevel,
+        buildsPerMachinePerTick: 1, // Enqueue Potential is 1 unit per machine
         productOrder: productOrder,
         productCap: capacity,
       );
@@ -1533,23 +1524,17 @@ class ProductionGameService extends ChangeNotifier {
               ),
             );
             
-            // Check if there's already an active production of this product
-            // Queue individual items across parallel tracks based on throughput and machine count
-            final maxParallel = (machineCount > 0 ? machineCount : 1) * getAutoBuildThroughputLevel(tier);
-            final existingTasks = newProductions.where((t) => t.productId == productId).toList();
-            existingTasks.sort((a, b) => a.startTime.compareTo(b.startTime));
-
-            // Track end times across parallel lanes
-            final trackEndTimes = <DateTime>[];
+            // Track the latest end time for this product line to chain batches sequentially
+            final existingTasks = newProductions
+                .where((t) => t.productId == productId && !t.isCompleted)
+                .toList();
+            DateTime nextAvailable = now;
             for (final t in existingTasks) {
-              if (t.isCompleted) continue;
-              final endTime = t.startTime.add(Duration(milliseconds: (t.durationSeconds * 1000).round()));
-              if (trackEndTimes.length < maxParallel) {
-                trackEndTimes.add(endTime.isBefore(now) ? now : endTime);
-              } else {
-                trackEndTimes.sort();
-                final nextAvailable = trackEndTimes[0].isBefore(now) ? now : trackEndTimes[0];
-                trackEndTimes[0] = nextAvailable.add(Duration(milliseconds: (t.durationSeconds * 1000).round()));
+              final endTime = t.startTime.add(
+                Duration(milliseconds: (t.durationSeconds * 1000).round()),
+              );
+              if (endTime.isAfter(nextAvailable)) {
+                nextAvailable = endTime;
               }
             }
 
@@ -1558,39 +1543,48 @@ class ProductionGameService extends ChangeNotifier {
               product.productionTimeSeconds,
             );
 
-            for (int i = 0; i < builtCount; i++) {
+            // Chunk enqueued units into batches of size up to throughputLevel
+            int remaining = builtCount;
+            int batchIndex = 0;
+            while (remaining > 0) {
+              final batchSize = math.min(remaining, throughputLevel);
+              
               DateTime startTime;
               bool shouldQueue;
 
-              if (trackEndTimes.length < maxParallel) {
+              if (nextAvailable.isBefore(now) || nextAvailable == now) {
+                // Starts immediately as active batch
                 startTime = now;
                 shouldQueue = false;
-                final endTime = now.add(Duration(milliseconds: (adjustedTime * 1000).round()));
-                trackEndTimes.add(endTime);
+                nextAvailable = now.add(
+                  Duration(milliseconds: (adjustedTime * 1000).round()),
+                );
               } else {
-                trackEndTimes.sort();
-                final nextAvailable = trackEndTimes[0].isBefore(now) ? now : trackEndTimes[0];
+                // Queues behind previous batch of this product line
                 startTime = nextAvailable;
-                shouldQueue = nextAvailable.isAfter(now);
-                final endTime = nextAvailable.add(Duration(milliseconds: (adjustedTime * 1000).round()));
-                trackEndTimes[0] = endTime;
+                shouldQueue = true;
+                nextAvailable = nextAvailable.add(
+                  Duration(milliseconds: (adjustedTime * 1000).round()),
+                );
               }
 
               final task = ProductionTask(
-                id: '${now.microsecondsSinceEpoch}_autobuild_${tier}_${productId}_$i',
+                id: '${now.microsecondsSinceEpoch}_autobuild_${tier}_${productId}_$batchIndex',
                 productId: productId,
                 startTime: startTime,
                 durationSeconds: adjustedTime,
-                quantity: 1, // Single unit for UI visibility
+                quantity: batchSize, // Throughput batch size completed when clock reaches 0
                 isQueued: shouldQueue,
               );
 
               newProductions.add(task);
+              remaining -= batchSize;
+              batchIndex++;
+            }
 
-              if (kDebugMode && i == 0 && (product.productionTimeSeconds - adjustedTime).abs() > 0.01) {
-                final speedMultiplier = product.productionTimeSeconds / adjustedTime;
-                GameLogger.info('⚡ Auto-build speed bonus: $productId - ${product.productionTimeSeconds}s → ${adjustedTime.toStringAsFixed(1)}s (${speedMultiplier.toStringAsFixed(2)}x faster)');
-              }
+            if (kDebugMode && (product.productionTimeSeconds - adjustedTime).abs() > 0.01) {
+              final speedMultiplier = product.productionTimeSeconds / adjustedTime;
+              GameLogger.info('⚡ Auto-build speed bonus: $productId - ${product.productionTimeSeconds}s → ${adjustedTime.toStringAsFixed(1)}s (${speedMultiplier.toStringAsFixed(2)}x faster)');
             }
           }
         }
@@ -2947,12 +2941,7 @@ class ProductionGameService extends ChangeNotifier {
 
     final tierProducts = GameData.products.where((p) => p.levelId.name == tier).map((p) => p.id).toSet();
     
-    final autoBuildEnabled = _state.autoBuildEnabled[tier] ?? false;
-    final machinesOwned = _state.autoBuildMachinesOwned[tier] ?? 0;
-    int maxParallel = 1;
-    if (autoBuildEnabled && machinesOwned > 0) {
-      maxParallel = machinesOwned * getAutoBuildThroughputLevel(tier);
-    }
+    const int maxParallel = 1;
 
     for (final productId in tierProducts) {
       final productTasks = newProductions.where((t) => t.productId == productId).toList();

@@ -359,7 +359,6 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     final nextProduct = gameService.getNextProductToBuild(tier);
     final secondsRemaining = gameService.getSecondsUntilNextAutoBuildTick(tier);
     final throughputLevel = gameService.getAutoBuildThroughputLevel(tier);
-    final itemsPerTick = machineCount * throughputLevel;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -441,12 +440,12 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
           // Status info grid
           Row(
             children: [
-              // Machines count
+              // Enqueue potential
               Expanded(
                 child: _buildTierStatusItem(
-                  icon: Icons.settings_input_component,
-                  label: 'Machines',
-                  value: '$machineCount',
+                  icon: Icons.precision_manufacturing,
+                  label: 'Enqueue',
+                  value: '$machineCount / 5s',
                   valueColor: Colors.white,
                 ),
               ),
@@ -456,7 +455,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
                 child: _buildTierStatusItem(
                   icon: Icons.bolt,
                   label: 'Throughput',
-                  value: 'Lv.$throughputLevel',
+                  value: 'Lv.$throughputLevel ($throughputLevel/batch)',
                   valueColor: Colors.amberAccent,
                 ),
               ),
@@ -573,7 +572,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
 
           // Info text
           Text(
-            'Building $itemsPerTick product${itemsPerTick == 1 ? "" : "s"} every ${AutoBuildConstants.tickIntervalSeconds}s${enabled ? " (active)" : " (paused)"}',
+            'Enqueue potential: $machineCount unit${machineCount == 1 ? "" : "s"} every ${AutoBuildConstants.tickIntervalSeconds}s • Throughput: Lv.$throughputLevel ($throughputLevel/completion)${enabled ? " (active)" : " (paused)"}',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.5),
               fontSize: 11,

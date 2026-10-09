@@ -1,29 +1,18 @@
-import 'dart:io';
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game1/services/production_game_service.dart';
-import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/models/game_data.dart';
-import 'package:sqflite/sqflite.dart' as sqflite;
+import 'test_utils.dart';
 
 void main() {
   group('Build Speed & Throughput Mechanics Tests (v2.0 Modernized)', () {
     late ProductionGameService gameService;
-    late String testDbName;
 
     setUp(() {
-      testDbName = 'test_db_build_speed_${DateTime.now().microsecondsSinceEpoch}.db';
-      GamePersistenceService.initializeDatabaseFactory(
-        testDatabaseName: testDbName,
-      );
-      gameService = ProductionGameService(testMode: true);
+      gameService = createTestGameService();
     });
 
-    tearDown(() async {
-      await gameService.dispose();
-      final dbPath = await sqflite.getDatabasesPath();
-      final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
-      await sqflite.databaseFactory.deleteDatabase(fullPath);
+    tearDown(() {
+      cleanupTestEnvironment(gameService);
     });
 
     test('getAdjustedProductionTime - baseline returns product base time', () {

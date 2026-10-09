@@ -57,7 +57,7 @@ AutoBuildTickResult performAutoBuildTick({
   required Set<String> unlockedProducts,
   required Map<String, int> queuedProductCounts,
   required int machinesEnabled,
-  required int buildsPerMachinePerTick,
+  int buildsPerMachinePerTick = 1,
   required List<String> productOrder,
   required int productCap,
 }) {
