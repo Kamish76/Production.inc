@@ -346,10 +346,10 @@ class GameState {
 
   int getReputationLevel(String clientId) {
     final rep = getReputation(clientId);
-    if (rep >= 1500) return 4;
-    if (rep >= 700) return 3;
-    if (rep >= 300) return 2;
-    if (rep >= 100) return 1;
+    if (rep >= B2BContractConstants.level4Threshold) return 4;
+    if (rep >= B2BContractConstants.level3Threshold) return 3;
+    if (rep >= B2BContractConstants.level2Threshold) return 2;
+    if (rep >= B2BContractConstants.level1Threshold) return 1;
     return 0;
   }
 

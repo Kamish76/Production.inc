@@ -145,29 +145,29 @@ void main() {
         expect(state.getMaterialDiscount('plastic'), 0.0);
         expect(state.getContractBonusMultiplier('apex_telecom'), 0.0);
 
-        // Partner Tier (100 - 299) -> Level 1 (5% discount)
+        // Partner Tier (100 - 499) -> Level 1 (5% discount)
         state = state.copyWith(clientReputation: {'apex_telecom': 150});
         expect(state.getReputationLevel('apex_telecom'), 1);
         expect(state.getReputationTitle('apex_telecom'), 'Partner');
         expect(state.getMaterialDiscount('plastic'), 0.05);
         expect(state.getContractBonusMultiplier('apex_telecom'), 0.0);
 
-        // Preferred Vendor Tier (300 - 699) -> Level 2 (10% discount, +5% bonus)
-        state = state.copyWith(clientReputation: {'apex_telecom': 400});
+        // Preferred Vendor Tier (500 - 1999) -> Level 2 (10% discount, +5% bonus)
+        state = state.copyWith(clientReputation: {'apex_telecom': 600});
         expect(state.getReputationLevel('apex_telecom'), 2);
         expect(state.getReputationTitle('apex_telecom'), 'Preferred Vendor');
         expect(state.getMaterialDiscount('plastic'), 0.10);
         expect(state.getContractBonusMultiplier('apex_telecom'), 0.05);
 
-        // Strategic Alliance Tier (700 - 1499) -> Level 3 (15% discount, +10% bonus)
-        state = state.copyWith(clientReputation: {'apex_telecom': 750});
+        // Strategic Alliance Tier (2000 - 4999) -> Level 3 (15% discount, +10% bonus)
+        state = state.copyWith(clientReputation: {'apex_telecom': 2500});
         expect(state.getReputationLevel('apex_telecom'), 3);
         expect(state.getReputationTitle('apex_telecom'), 'Strategic Alliance');
         expect(state.getMaterialDiscount('plastic'), closeTo(0.15, 0.0001));
         expect(state.getContractBonusMultiplier('apex_telecom'), 0.10);
 
-        // Executive Partner Tier (1500+) -> Level 4 (20% discount, +15% bonus)
-        state = state.copyWith(clientReputation: {'apex_telecom': 1600});
+        // Executive Partner Tier (5000+) -> Level 4 (20% discount, +15% bonus)
+        state = state.copyWith(clientReputation: {'apex_telecom': 5500});
         expect(state.getReputationLevel('apex_telecom'), 4);
         expect(state.getReputationTitle('apex_telecom'), 'Executive Partner');
         expect(state.getMaterialDiscount('plastic'), closeTo(0.20, 0.0001));
@@ -176,7 +176,7 @@ void main() {
 
       test('buyMaterial applies client reputation discount', () async {
         await Future.delayed(const Duration(milliseconds: 50));
-        gameService.devAddReputation('apex_telecom', 750); // 15% discount on plastic
+        gameService.devAddReputation('apex_telecom', 2000); // 15% discount on plastic (Level 3)
         gameService.addMoney(100.0);
 
         // Buy 10 plastic: normal cost = 20.0, with 15% discount = 17.0

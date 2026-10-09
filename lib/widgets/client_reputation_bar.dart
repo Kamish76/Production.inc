@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/game_models.dart';
 import '../models/game_data.dart';
+import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 
 /// Header widget displaying corporate client standing, reputation progress, and active perks
@@ -87,19 +88,19 @@ class ClientReputationBar extends StatelessWidget {
 
     // Calculate progress to next level
     int prevThreshold = 0;
-    int nextThreshold = 100;
+    int nextThreshold = B2BContractConstants.level1Threshold;
     if (level == 1) {
-      prevThreshold = 100;
-      nextThreshold = 300;
+      prevThreshold = B2BContractConstants.level1Threshold;
+      nextThreshold = B2BContractConstants.level2Threshold;
     } else if (level == 2) {
-      prevThreshold = 300;
-      nextThreshold = 700;
+      prevThreshold = B2BContractConstants.level2Threshold;
+      nextThreshold = B2BContractConstants.level3Threshold;
     } else if (level == 3) {
-      prevThreshold = 700;
-      nextThreshold = 1500;
+      prevThreshold = B2BContractConstants.level3Threshold;
+      nextThreshold = B2BContractConstants.level4Threshold;
     } else if (level >= 4) {
-      prevThreshold = 1500;
-      nextThreshold = 1500;
+      prevThreshold = B2BContractConstants.level4Threshold;
+      nextThreshold = B2BContractConstants.level4Threshold;
     }
 
     final double levelProgress = level >= 4

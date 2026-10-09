@@ -426,6 +426,25 @@ class ResearchConstants {
 }
 
 // ==================================================
+// B2B CORPORATE CONTRACTS & STANDING (PHASE 2 & 9A)
+// ==================================================
+
+/// Configuration for B2B corporate contracts, standing levels, and reputation rewards
+class B2BContractConstants {
+  /// Base reputation XP awarded for completing a Retail contract (was 75)
+  static const int retailContractRepReward = 10;
+
+  /// Base reputation XP awarded per product line in a Manufacturing contract (was 30)
+  static const int manufacturingContractRepRewardPerLine = 3;
+
+  /// Reputation XP thresholds required for each corporate standing level
+  static const int level1Threshold = 100;  // Partner (~10 contracts)
+  static const int level2Threshold = 500;  // Preferred Vendor (~50 contracts)
+  static const int level3Threshold = 2000; // Strategic Alliance (~200 contracts)
+  static const int level4Threshold = 5000; // Executive Partner (~500 contracts)
+}
+
+// ==================================================
 // PRESTIGE & INITIAL PUBLIC OFFERING (PHASE 5)
 // ==================================================
 

@@ -47,9 +47,7 @@ class GamePersistenceService {
         }
       }
       try {
-        if (databaseFactory != databaseFactoryFfi) {
-          databaseFactory = databaseFactoryFfi;
-        }
+        databaseFactory = databaseFactoryFfi;
         if (kDebugMode) {
           print('Using FFI database factory for desktop/test platform');
         }
@@ -79,9 +77,7 @@ class GamePersistenceService {
           sqfliteFfiInit();
         } catch (_) {}
         try {
-          if (databaseFactory != databaseFactoryFfi) {
-            databaseFactory = databaseFactoryFfi;
-          }
+          databaseFactory = databaseFactoryFfi;
         } catch (_) {}
       }
       final dbPath = await getDatabasesPath();

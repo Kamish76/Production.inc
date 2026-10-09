@@ -4,6 +4,7 @@ import 'package:game1/models/game_data.dart';
 import 'package:game1/models/game_models.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/services/production_game_service.dart';
+import 'package:game1/constants/game_constants.dart';
 import 'package:game1/widgets/corporate_contract_card.dart';
 
 void main() {
@@ -463,6 +464,46 @@ void main() {
           for (final qty in contract.requiredProducts.values) {
             expect(qty, inInclusiveRange(100, 200));
           }
+        }
+      });
+    });
+
+    // =========================================================================
+    // 5. Rebalanced B2B Contract Reputation XP Generation
+    // =========================================================================
+    group('5. Rebalanced B2B Contract Reputation XP Generation', () {
+      test('Retail contracts award B2BContractConstants.retailContractRepReward (10 Rep)', () {
+        gameService.testSetState(
+          gameService.state.copyWith(
+            factoryTier: 1,
+            unlockedProducts: {'box', 'smartphone'},
+          ),
+        );
+
+        final client = GameData.getCorporateClient('apex_telecom')!;
+        final contract = gameService.generateRetailContractForTest(client);
+        expect(contract, isNotNull);
+        expect(contract!.contractType, ContractType.retail);
+        expect(contract.repReward, equals(B2BContractConstants.retailContractRepReward));
+        expect(contract.repReward, equals(10));
+      });
+
+      test('Manufacturing contracts scale repReward by product line count (3 Rep per line)', () {
+        gameService.testSetState(
+          gameService.state.copyWith(
+            factoryTier: 3,
+            unlockedProducts: {'wires', 'circuits', 'display_screen', 'processor'},
+          ),
+        );
+
+        final client = GameData.getCorporateClient('apex_telecom')!;
+        for (int i = 0; i < 20; i++) {
+          final contract = gameService.generateManufacturingContractForTest(client);
+          expect(contract, isNotNull);
+          expect(contract!.contractType, ContractType.manufacturing);
+          final expectedRep = contract.requiredProducts.length *
+              B2BContractConstants.manufacturingContractRepRewardPerLine;
+          expect(contract.repReward, equals(expectedRep));
         }
       });
     });

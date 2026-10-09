@@ -4308,7 +4308,7 @@ class ProductionGameService extends ChangeNotifier {
     final cashReward =
         (product.sellPrice * qty * 1.6 * (1.0 + clientBonusMultiplier)).roundToDouble();
 
-    final repReward = 75; // Retail contracts give premium reputation
+    final repReward = B2BContractConstants.retailContractRepReward;
 
     final durationMinutes = 20 + (_state.factoryTier * 5);
     final now = DateTime.now();
@@ -4424,7 +4424,8 @@ class ProductionGameService extends ChangeNotifier {
       final clientBonusMultiplier = _state.getContractBonusMultiplier(client.id);
       totalCashReward +=
           product.sellPrice * qty * 1.2 * (1.0 + clientBonusMultiplier);
-      totalRepReward += 30; // 30 rep per product line
+      totalRepReward +=
+          B2BContractConstants.manufacturingContractRepRewardPerLine;
     }
 
     if (requiredProducts.isEmpty) return null;
