@@ -277,8 +277,8 @@ class AutoBuildConstants {
   /// Cost to purchase one auto-build machine (per tier)
   static const double machineCost = 1000.0;
   
-  /// Number of products one machine builds per tick
-  static const int buildsPerMachinePerTick = 2;
+  /// Number of products one machine enqueues per tick (Enqueue Potential per machine)
+  static const int buildsPerMachinePerTick = 3;
   
   /// Default product capacity (player-configurable in increments of 10)
   static const int defaultProductCapacity = 10;

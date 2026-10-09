@@ -359,6 +359,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     final nextProduct = gameService.getNextProductToBuild(tier);
     final secondsRemaining = gameService.getSecondsUntilNextAutoBuildTick(tier);
     final throughputLevel = gameService.getAutoBuildThroughputLevel(tier);
+    final enqueuePotential = gameService.getAutoBuildEnqueuePotential(tier);
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -445,7 +446,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
                 child: _buildTierStatusItem(
                   icon: Icons.precision_manufacturing,
                   label: 'Enqueue',
-                  value: '$machineCount / 5s',
+                  value: '$enqueuePotential / 5s',
                   valueColor: Colors.white,
                 ),
               ),
@@ -572,7 +573,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
 
           // Info text
           Text(
-            'Enqueue potential: $machineCount unit${machineCount == 1 ? "" : "s"} every ${AutoBuildConstants.tickIntervalSeconds}s • Throughput: Lv.$throughputLevel ($throughputLevel/completion)${enabled ? " (active)" : " (paused)"}',
+            'Enqueue potential: $enqueuePotential unit${enqueuePotential == 1 ? "" : "s"} every ${AutoBuildConstants.tickIntervalSeconds}s ($machineCount machine${machineCount == 1 ? "" : "s"}) • Throughput: Lv.$throughputLevel ($throughputLevel/completion)${enabled ? " (active)" : " (paused)"}',
             style: TextStyle(
               color: Colors.white.withValues(alpha: 0.5),
               fontSize: 11,

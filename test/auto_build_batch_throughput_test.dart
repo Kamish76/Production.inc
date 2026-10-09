@@ -17,9 +17,35 @@ void main() {
       cleanupTestEnvironment(gameService);
     });
 
-    test('User Scenario: 5 machines (enqueue potential 5) with Throughput Level 2 enqueues 3 then 2, batched as (2, 1) and (2)', () {
-      // Setup: 5 machines, Throughput 2, Cap 10
-      // Box has deficit 3 (7 owned), Wires has deficit 3 (7 owned)
+    test('1 Machine Owned: Enqueues up to 3 units (1 x 3 = 3)', () {
+      // Setup: 1 machine, Throughput 1, Cap 10, Box deficit 10
+      gameService.testSetState(gameService.state.copyWith(
+        materials: {'cardboard': 100},
+        products: {'box': 0},
+        unlockedProducts: {'box'},
+        productUnlockStatus: {'box': true},
+        autoBuildMachinesOwned: {'basicParts': 1},
+        autoBuildEnabled: {'basicParts': true},
+        autoBuildThroughputLevel: {'basicParts': 1},
+        autoBuildProductCapacity: {'basicParts': 10},
+        lastAutoBuildTick: {'basicParts': null},
+      ));
+
+      gameService.pinProduct('box');
+      gameService.updateProductions();
+
+      final boxTasks = gameService.state.activeProductions
+          .where((t) => t.productId == 'box')
+          .toList();
+      final totalBoxEnqueued = boxTasks.fold<int>(0, (sum, t) => sum + t.quantity);
+
+      expect(totalBoxEnqueued, equals(3), reason: '1 machine enqueues 3 units per tick');
+      expect(gameService.getAutoBuildEnqueuePotential('basicParts'), equals(3));
+    });
+
+    test('User Scenario: 5 machines (enqueue potential 15) with Throughput Level 2 enqueues 10 then 5', () {
+      // Setup: 5 machines (5 x 3 = 15 potential), Throughput 2, Cap 10
+      // Box has deficit 10 (0 owned), Wires has deficit 10 (0 owned)
       gameService.testSetState(gameService.state.copyWith(
         materials: {
           'cardboard': 100, // Box takes 2 cardboard
@@ -27,8 +53,8 @@ void main() {
           'basic_metals': 100, // Wires takes 2 basic metals
         },
         products: {
-          'box': 7,
-          'wires': 7,
+          'box': 0,
+          'wires': 0,
         },
         unlockedProducts: {'box', 'wires'},
         productUnlockStatus: {'box': true, 'wires': true},
@@ -53,24 +79,73 @@ void main() {
           .where((t) => t.productId == 'wires')
           .toList();
 
-      // Total enqueued across products should be exactly 5 (the Enqueue Potential)
+      // Total enqueued across products should be exactly 15 (5 machines x 3)
       final totalBoxEnqueued = boxTasks.fold<int>(0, (sum, t) => sum + t.quantity);
       final totalWiresEnqueued = wiresTasks.fold<int>(0, (sum, t) => sum + t.quantity);
-      expect(totalBoxEnqueued, equals(3), reason: 'Item 1 should enqueue 3 units (deficit to cap 10)');
-      expect(totalWiresEnqueued, equals(2), reason: 'Item 2 should enqueue remaining 2 units of 5 enqueue potential');
-      expect(totalBoxEnqueued + totalWiresEnqueued, equals(5), reason: 'Total enqueued equals machinesOwned (5)');
+      expect(totalBoxEnqueued, equals(10), reason: 'Item 1 should enqueue 10 units (filling deficit to cap 10)');
+      expect(totalWiresEnqueued, equals(5), reason: 'Item 2 should enqueue remaining 5 units of 15 enqueue potential');
+      expect(totalBoxEnqueued + totalWiresEnqueued, equals(15), reason: 'Total enqueued equals 5 machines x 3 = 15');
 
-      // Verify batching for Item 1 (box): With throughput 2, 3 units chunks into Batch 1 (qty 2) and Batch 2 (qty 1)
-      expect(boxTasks.length, equals(2), reason: 'Box should have 2 batches');
-      expect(boxTasks[0].quantity, equals(2), reason: 'Box Batch 1 quantity is 2 (throughput level)');
-      expect(boxTasks[0].isQueued, isFalse, reason: 'Box Batch 1 should be active');
-      expect(boxTasks[1].quantity, equals(1), reason: 'Box Batch 2 quantity is 1 (remaining unit)');
-      expect(boxTasks[1].isQueued, isTrue, reason: 'Box Batch 2 should be queued behind Batch 1');
+      // Verify batching for Item 1 (box): With throughput 2, 10 units chunks into 5 batches of 2
+      expect(boxTasks.length, equals(5), reason: 'Box should have 5 batches of 2');
+      expect(boxTasks.every((t) => t.quantity == 2), isTrue);
+      expect(boxTasks[0].isQueued, isFalse, reason: 'Box Batch 1 is active');
+      expect(boxTasks.skip(1).every((t) => t.isQueued), isTrue, reason: 'Box Batches 2-5 are queued sequentially');
 
-      // Verify batching for Item 2 (wires): With throughput 2, 2 units chunks into Batch 1 (qty 2)
-      expect(wiresTasks.length, equals(1), reason: 'Wires should have 1 batch');
-      expect(wiresTasks[0].quantity, equals(2), reason: 'Wires Batch 1 quantity is 2 (all 2 units)');
-      expect(wiresTasks[0].isQueued, isFalse, reason: 'Wires Batch 1 should be active in parallel with Box Batch 1');
+      // Verify batching for Item 2 (wires): With throughput 2, 5 units chunks into (2, 2, 1)
+      expect(wiresTasks.length, equals(3), reason: 'Wires should have 3 batches (2, 2, 1)');
+      expect(wiresTasks[0].quantity, equals(2));
+      expect(wiresTasks[0].isQueued, isFalse, reason: 'Wires Batch 1 is active in parallel');
+      expect(wiresTasks[1].quantity, equals(2));
+      expect(wiresTasks[1].isQueued, isTrue);
+      expect(wiresTasks[2].quantity, equals(1));
+      expect(wiresTasks[2].isQueued, isTrue);
+    });
+
+    test('Throughput upgrade decouples from Enqueue Potential: Throughput Lv. 3 chunks batches as (3,3,3,1) and (3,2) while total enqueued remains strictly 15', () {
+      // Setup: 5 machines (5 x 3 = 15 potential), Throughput 3, Cap 10
+      gameService.testSetState(gameService.state.copyWith(
+        materials: {
+          'cardboard': 100,
+          'plastic': 100,
+          'basic_metals': 100,
+        },
+        products: {
+          'box': 0,
+          'wires': 0,
+        },
+        unlockedProducts: {'box', 'wires'},
+        productUnlockStatus: {'box': true, 'wires': true},
+        autoBuildMachinesOwned: {'basicParts': 5},
+        autoBuildEnabled: {'basicParts': true},
+        autoBuildThroughputLevel: {'basicParts': 3}, // Higher throughput level 3
+        autoBuildProductCapacity: {'basicParts': 10},
+        lastAutoBuildTick: {'basicParts': null},
+      ));
+
+      gameService.pinProduct('box');
+      gameService.pinProduct('wires');
+
+      gameService.updateProductions();
+
+      final boxTasks = gameService.state.activeProductions
+          .where((t) => t.productId == 'box')
+          .toList();
+      final wiresTasks = gameService.state.activeProductions
+          .where((t) => t.productId == 'wires')
+          .toList();
+
+      final totalBoxEnqueued = boxTasks.fold<int>(0, (sum, t) => sum + t.quantity);
+      final totalWiresEnqueued = wiresTasks.fold<int>(0, (sum, t) => sum + t.quantity);
+
+      // Enqueue potential is NOT multiplied by throughput 3 (would have been 45 if coupled)
+      expect(totalBoxEnqueued + totalWiresEnqueued, equals(15), reason: 'Enqueue potential remains strictly 15');
+
+      // Box (10 units) with Throughput 3 chunks into (3, 3, 3, 1)
+      expect(boxTasks.map((t) => t.quantity).toList(), equals([3, 3, 3, 1]));
+
+      // Wires (5 units) with Throughput 3 chunks into (3, 2)
+      expect(wiresTasks.map((t) => t.quantity).toList(), equals([3, 2]));
     });
 
     test('Completion lifecycle: Item 1 completes 2 then 1; Item 2 completes all 2', () {

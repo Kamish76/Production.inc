@@ -185,12 +185,13 @@ void main() {
       gameService.updateProductions();
 
       // Speaker requires: wires: 2, circuits: 1, sound_driver: 1, enclosure_plastic: 1, box: 2
+      // 1 machine enqueues 3 units per tick (3 speakers built)
       expect(gameService.state.activeProductions.any((p) => p.productId == 'speaker'), isTrue);
-      expect(gameService.state.products['wires'], 8); // 10 - 2
-      expect(gameService.state.products['circuits'], 4); // 5 - 1
-      expect(gameService.state.products['sound_driver'], 4); // 5 - 1
-      expect(gameService.state.products['enclosure_plastic'], 4); // 5 - 1
-      expect(gameService.state.products['box'], 8); // 10 - 2
+      expect(gameService.state.products['wires'], 4); // 10 - (3 * 2)
+      expect(gameService.state.products['circuits'], 2); // 5 - (3 * 1)
+      expect(gameService.state.products['sound_driver'], 2); // 5 - (3 * 1)
+      expect(gameService.state.products['enclosure_plastic'], 2); // 5 - (3 * 1)
+      expect(gameService.state.products['box'], 4); // 10 - (3 * 2)
     });
 
     test('Auto-build skips locked retail products and builds next unlocked product', () async {

@@ -198,10 +198,12 @@ class MachineCard extends StatelessWidget {
     final effectiveIcon = icon ?? _defaultIconForTier(tier);
     final effectiveSubtitle = subtitle ?? _defaultSubtitleForTier(tier);
 
+    final enqueuePotential = machineCount * AutoBuildConstants.buildsPerMachinePerTick;
+
     String telemetry;
     if (machineCount > 0) {
       if (isEnabled) {
-        telemetry = 'Enqueue: $machineCount units / ${AutoBuildConstants.tickIntervalSeconds}s • Throughput: $throughputLevel units / completion (active)';
+        telemetry = 'Enqueue: $enqueuePotential units / ${AutoBuildConstants.tickIntervalSeconds}s • Throughput: $throughputLevel units / completion (active)';
       } else {
         telemetry = 'Offline - Auto-build is paused';
       }

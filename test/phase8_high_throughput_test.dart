@@ -402,8 +402,8 @@ void main() {
           ),
         );
 
-        // Default level 1 shows 1 Items/Tick
-        expect(find.text('1 Items/Tick'), findsOneWidget);
+        // Default level 1 shows 1 Items/Batch
+        expect(find.text('1 Items/Batch'), findsOneWidget);
         expect(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'), findsOneWidget);
 
         // Tap upgrade

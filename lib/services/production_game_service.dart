@@ -1487,7 +1487,7 @@ class ProductionGameService extends ChangeNotifier {
         unlockedProducts: unlockedProducts,
         queuedProductCounts: queuedProductCounts,
         machinesEnabled: machineCount,
-        buildsPerMachinePerTick: 1, // Enqueue Potential is 1 unit per machine
+        buildsPerMachinePerTick: AutoBuildConstants.buildsPerMachinePerTick, // 3 units per machine
         productOrder: productOrder,
         productCap: capacity,
       );
@@ -2922,6 +2922,12 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     return true;
+  }
+
+  /// Get current auto-build enqueue potential for a given tier (machines * buildsPerMachinePerTick)
+  int getAutoBuildEnqueuePotential(String tier) {
+    final machineCount = _state.autoBuildMachinesOwned[tier] ?? 0;
+    return machineCount * AutoBuildConstants.buildsPerMachinePerTick;
   }
 
   /// Get current auto-build throughput level for a given tier (default 1)

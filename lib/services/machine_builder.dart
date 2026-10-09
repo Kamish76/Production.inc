@@ -12,6 +12,7 @@
 library;
 
 import 'dart:math' as math;
+import '../constants/game_constants.dart';
 
 /// Result of an auto-build tick operation
 class AutoBuildTickResult {
@@ -57,7 +58,7 @@ AutoBuildTickResult performAutoBuildTick({
   required Set<String> unlockedProducts,
   required Map<String, int> queuedProductCounts,
   required int machinesEnabled,
-  int buildsPerMachinePerTick = 1,
+  int buildsPerMachinePerTick = AutoBuildConstants.buildsPerMachinePerTick,
   required List<String> productOrder,
   required int productCap,
 }) {
