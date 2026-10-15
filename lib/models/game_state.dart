@@ -312,7 +312,7 @@ class GameState {
 
   // Check if player has ever produced a specific product (for unlock logic)
   bool hasProduced(String productId) {
-    return getProductCount(productId) > 0;
+    return getProductCount(productId) > 0 || getShippedProductCount(productId) > 0;
   }
 
   // Calculate total quantity of a product shipped across all shipping history
@@ -333,15 +333,104 @@ class GameState {
     if (money < nextTier.upgradeCost) {
       return false;
     }
+    // 1. Check standard required shipped products
+    bool standardMet = true;
     for (final entry in nextTier.requiredShippedProducts.entries) {
       if (getShippedProductCount(entry.key) < entry.value) {
-        return false;
+        standardMet = false;
+        break;
       }
     }
-    return true;
+    if (standardMet) {
+      return true;
+    }
+
+    // 2. Phase Parity: Check industry branch parity alternatives for specialized factories
+    if (nextTier.tierNumber == 3) {
+      // Robotics specialization (Archetype C: Nova Robotics)
+      final roboticsShipped = (getShippedProductCount('toy_robot') >= 20 ||
+              getShippedProductCount('cleaning_drone') >= 15 ||
+              getShippedProductCount('servo_motor') >= 25) &&
+          (getShippedProductCount('gear_mechanism') >= 20 ||
+              getShippedProductCount('wall_clock') >= 20);
+      if (roboticsShipped) return true;
+
+      // Clean Energy specialization (Archetype B: Solaria Energy)
+      final energyShipped = (getShippedProductCount('battery') >= 20 ||
+              getShippedProductCount('power_bank') >= 20) &&
+          (getShippedProductCount('inverter_unit') >= 15 ||
+              getShippedProductCount('storage_cell') >= 15 ||
+              getShippedProductCount('solar_cells') >= 25);
+      if (energyShipped) return true;
+
+      // Consumer Tech specialization (Archetype A: Apex Telecom)
+      final consumerShipped = (getShippedProductCount('speaker') >= 25 ||
+              getShippedProductCount('display_screen') >= 20) &&
+          (getShippedProductCount('circuits') >= 25 ||
+              getShippedProductCount('processor') >= 15);
+      if (consumerShipped) return true;
+    }
+
+    if (nextTier.tierNumber == 4) {
+      // Robotics flagship
+      if (getShippedProductCount('robotic_arm') >= 25) return true;
+      // Clean Energy flagship
+      if (getShippedProductCount('home_powerwall') >= 30 ||
+          getShippedProductCount('wind_turbine_generator') >= 20) {
+        return true;
+      }
+      // Consumer Tech flagship / advanced retail
+      if (getShippedProductCount('camera') >= 25 ||
+          getShippedProductCount('speaker') >= 50 ||
+          getShippedProductCount('smartphone') >= 50) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   // Phase 2: Reputation and Logistics Helper Methods
+  /// Returns the inventory quantities committed to active or target corporate requisitions
+  Map<String, int> get b2bContractBuffer {
+    final buffer = <String, int>{};
+    for (final contract in corporateContracts) {
+      if (contract.isExpired) continue;
+      if (contract.status == ContractStatus.active) {
+        for (final entry in contract.requiredProducts.entries) {
+          buffer[entry.key] = (buffer[entry.key] ?? 0) + entry.value;
+        }
+      } else if (autoSellFulfillContracts && contract.status == ContractStatus.available) {
+        // Reserve available contracts for products the factory can produce (unlocked and tier-appropriate)
+        bool canProduce = true;
+        for (final pId in contract.requiredProducts.keys) {
+          final prod = GameData.getProduct(pId);
+          if (prod == null || !isProductUnlocked(pId)) {
+            canProduce = false;
+            break;
+          }
+          if (factoryTier == 1 && prod.levelId != ProductLevel.basicParts) {
+            canProduce = false;
+            break;
+          }
+          if (factoryTier == 2 && prod.levelId == ProductLevel.complex) {
+            canProduce = false;
+            break;
+          }
+        }
+        if (canProduce) {
+          for (final entry in contract.requiredProducts.entries) {
+            final cur = buffer[entry.key] ?? 0;
+            if (entry.value > cur) {
+              buffer[entry.key] = entry.value;
+            }
+          }
+        }
+      }
+    }
+    return buffer;
+  }
+
   int getReputation(String clientId) => clientReputation[clientId] ?? 0;
 
   int getReputationLevel(String clientId) {

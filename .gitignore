@@ -50,3 +50,11 @@ android/key.properties
 *.keystore
 *.p12
 *.cer
+
+# Graphify & ICM Ephemeral Artifacts (Mode A)
+graphify-out/manifest.json
+graphify-out/cache/
+graphify-out/cost.json
+graphify-out/graph.html
+graphify-out/.*
+.icm/*/output/

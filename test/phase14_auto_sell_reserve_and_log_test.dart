@@ -337,7 +337,7 @@ void main() {
 
         // 2. Recent Dispatches Card
         expect(find.text('RECENT AUTOMATION DISPATCHES'), findsOneWidget);
-        expect(find.text('1 Logged'), findsOneWidget);
+        expect(find.text('1 / 3 Recent'), findsOneWidget);
         expect(find.text('STOREFRONT'), findsWidgets);
         expect(find.text('+ \$150.00'), findsOneWidget);
       });

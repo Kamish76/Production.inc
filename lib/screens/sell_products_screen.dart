@@ -702,6 +702,9 @@ class _SellProductsScreenState extends State<SellProductsScreen>
             final timeLabel = seconds != null && seconds > 0
                 ? '${seconds.toStringAsFixed(1)}s'
                 : '3.0s';
+            final progress = (seconds != null && seconds > 0)
+                ? (1.0 - (seconds / 3.0)).clamp(0.0, 1.0)
+                : 0.0;
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -720,13 +723,14 @@ class _SellProductsScreenState extends State<SellProductsScreen>
                       color: Colors.purpleAccent.withValues(alpha: 0.1),
                       shape: BoxShape.circle,
                     ),
-                    child: const SizedBox(
+                    child: SizedBox(
                       width: 14,
                       height: 14,
                       child: CircularProgressIndicator(
+                        value: progress,
                         strokeWidth: 2,
                         valueColor:
-                            AlwaysStoppedAnimation<Color>(Colors.purpleAccent),
+                            const AlwaysStoppedAnimation<Color>(Colors.purpleAccent),
                       ),
                     ),
                   ),

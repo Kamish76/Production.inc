@@ -61,6 +61,7 @@ AutoBuildTickResult performAutoBuildTick({
   int buildsPerMachinePerTick = AutoBuildConstants.buildsPerMachinePerTick,
   required List<String> productOrder,
   required int productCap,
+  Map<String, int>? perProductCaps,
 }) {
   // Clamp negative inputs to zero
   final safeBuildsPerMachine = math.max(0, buildsPerMachinePerTick);
@@ -104,7 +105,8 @@ AutoBuildTickResult performAutoBuildTick({
       final totalAmount = currentInventory + queuedAmount;
 
       // Calculate deficit (how many more until cap, considering both inventory and queue)
-      final deficit = math.max(0, safeProductCap - totalAmount);
+      final effectiveCap = perProductCaps?[productId] ?? safeProductCap;
+      final deficit = math.max(0, effectiveCap - totalAmount);
 
       // Skip if total (inventory + queue) is at or above cap
       if (deficit <= 0) continue;

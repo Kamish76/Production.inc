@@ -7,7 +7,6 @@ import 'dart:math' as math;
 import '../models/game_state.dart';
 import '../models/game_data.dart';
 import '../models/game_models.dart';
-import '../models/auto_sell_preview.dart';
 import '../models/auto_sell_log_entry.dart';
 import '../constants/game_constants.dart';
 import 'game_persistence_service.dart';
@@ -17,6 +16,7 @@ import 'machine_builder.dart' as machine_builder;
 
 // Logging utility for Production.INC
 class GameLogger {
+  static bool enabled = true;
   static final Logger _logger = Logger(
     printer: PrettyPrinter(
       methodCount: 0,
@@ -28,9 +28,15 @@ class GameLogger {
     ),
   );
 
-  static void debug(String message) => _logger.d(message);
-  static void info(String message) => _logger.i(message);
-  static void warning(String message) => _logger.w(message);
+  static void debug(String message) {
+    if (enabled) _logger.d(message);
+  }
+  static void info(String message) {
+    if (enabled) _logger.i(message);
+  }
+  static void warning(String message) {
+    if (enabled) _logger.w(message);
+  }
   static void error(String message, [Object? error, StackTrace? stackTrace]) => _logger.e(message, error: error, stackTrace: stackTrace);
 }
 
@@ -102,6 +108,8 @@ class ProductionGameService extends ChangeNotifier {
   bool _isLoaded = false;
   bool _isAppPaused = false;
   bool _isTestMode = false;
+  int _autoBuyTickCount = 0;
+  final Map<String, int> _materialLastPurchasedTick = {};
 
   // Phase A: Ephemeral developer mode session flag (memory only)
   bool _isDeveloperModeUnlocked = false;
@@ -1267,9 +1275,11 @@ class ProductionGameService extends ChangeNotifier {
 
     if (activeCount < maxParallel) {
       // Start this queued task
+      final now = DateTime.now();
+      final effectiveStartTime = task.startTime.isBefore(now) ? task.startTime : now;
       final startedTask = task.copyWith(
         isQueued: false,
-        startTime: DateTime.now(),
+        startTime: effectiveStartTime,
       );
       activeTasks.add(startedTask);
     } else {
@@ -1336,18 +1346,102 @@ class ProductionGameService extends ChangeNotifier {
     // Perform auto-buy tick using pooled-capacity model with money constraints
     final materialsCopy = Map<String, int>.from(_state.materials);
     final currentBuysPerTick = getAutoBuyBuysPerMachinePerTick();
+    // Identify materials demanded by pinned recipes or contracts
+    final demandedMaterials = <String>{};
+    final materialDemandWeight = <String, int>{};
+    void addRawMaterials(String pId, int depth, int multiplier) {
+      if (depth > 4) return;
+      final prod = GameData.getProduct(pId);
+      if (prod == null) return;
+      for (final entry in prod.requiredMaterials.entries) {
+        final matId = entry.key;
+        final qty = entry.value * multiplier;
+        if (GameData.getMaterial(matId) != null) {
+          demandedMaterials.add(matId);
+          materialDemandWeight[matId] = (materialDemandWeight[matId] ?? 0) + qty;
+        } else {
+          addRawMaterials(matId, depth + 1, qty);
+        }
+      }
+    }
+
+    for (final priorityList in _state.autoBuildPriorityOrder.values) {
+      for (final pId in priorityList) {
+        addRawMaterials(pId, 0, 1);
+      }
+    }
+    for (final contract in _state.corporateContracts) {
+      if (contract.isExpired || contract.status == ContractStatus.completed) continue;
+      for (final entry in contract.requiredProducts.entries) {
+        addRawMaterials(entry.key, 0, entry.value);
+      }
+    }
+
+    // Prioritize demanded and most depleted materials first to eliminate bottleneck starvation
+    final effectiveResourceOrder = List<String>.from(AutoBuyConstants.resourceOrder);
+    effectiveResourceOrder.sort((a, b) {
+      final aDemanded = demandedMaterials.contains(a) ? 0 : 1;
+      final bDemanded = demandedMaterials.contains(b) ? 0 : 1;
+      if (aDemanded != bDemanded) return aDemanded.compareTo(bDemanded);
+
+      // If both are demanded materials, prioritize low stock (< 5) and least recently purchased
+      if (aDemanded == 0) {
+        final aCount = _state.materials[a] ?? 0;
+        final bCount = _state.materials[b] ?? 0;
+
+        final aLow = aCount < 5 ? 0 : 1;
+        final bLow = bCount < 5 ? 0 : 1;
+        if (aLow != bLow) return aLow.compareTo(bLow);
+
+        // Fair-queueing among low-stock materials: alternate least recently purchased
+        if (aLow == 0) {
+          final aLastTick = _materialLastPurchasedTick[a] ?? 0;
+          final bLastTick = _materialLastPurchasedTick[b] ?? 0;
+          if (aLastTick != bLastTick) return aLastTick.compareTo(bLastTick);
+        }
+
+        if (aCount != bCount) return aCount.compareTo(bCount);
+
+        final aWeight = materialDemandWeight[a] ?? 0;
+        final bWeight = materialDemandWeight[b] ?? 0;
+        if (aWeight != bWeight) return bWeight.compareTo(aWeight);
+      }
+
+      final aCount = _state.materials[a] ?? 0;
+      final bCount = _state.materials[b] ?? 0;
+      if (aCount != bCount) return aCount.compareTo(bCount);
+
+      final aPrice = materialPrices[a] ?? 0;
+      final bPrice = materialPrices[b] ?? 0;
+      return aPrice.compareTo(bPrice);
+    });
+
+    _autoBuyTickCount++;
+
+    // Maintain a working capital buffer so auto-buy does not drain treasury to zero
+    final workingCapitalBuffer = 15.0;
+    final availableMoney = math.max(0.0, _state.money - workingCapitalBuffer);
+    if (availableMoney <= 0.0) return;
+
     final result = machine_buyer.performAutoBuyTick(
       inventory: materialsCopy,
-      currentMoney: _state.money,
+      currentMoney: availableMoney,
       materialPrices: materialPrices,
       machinesEnabled: _state.autoBuyMachinesOwned,
       buysPerMachinePerTick: currentBuysPerTick,
-      resourceOrder: AutoBuyConstants.resourceOrder,
+      resourceOrder: effectiveResourceOrder,
       resourceCap: _state.autoBuyResourceCapacity, // Use player's configurable capacity
     );
 
     // Update state if any purchases were made
     if (result.itemsPurchased > 0) {
+      for (final entry in materialsCopy.entries) {
+        final before = _state.materials[entry.key] ?? 0;
+        if (entry.value > before) {
+          _materialLastPurchasedTick[entry.key] = _autoBuyTickCount;
+        }
+      }
+
       final newMoney = _state.money - result.moneySpent;
       _state = _state.copyWith(
         materials: materialsCopy,
@@ -1455,12 +1549,16 @@ class ProductionGameService extends ChangeNotifier {
       
       // Perform auto-build tick using pooled-capacity model
       // Merge materials and products into a single inventory for material checking
-      // (products can be used as materials for other products)
+      // (products can be used as precursor materials for higher-tier products,
+      // but protect inventory reserved for corporate contracts from being cannibalized)
       final materialsCopy = Map<String, int>.from(_state.materials);
-      // Add products to materials inventory so they can be consumed as materials
+      final contractBuffer = _state.b2bContractBuffer;
       for (final entry in _state.products.entries) {
-        materialsCopy[entry.key] = (materialsCopy[entry.key] ?? 0) + entry.value;
+        final reserved = contractBuffer[entry.key] ?? 0;
+        final availableForCrafting = math.max(0, entry.value - reserved);
+        materialsCopy[entry.key] = (materialsCopy[entry.key] ?? 0) + availableForCrafting;
       }
+
       
       if (kDebugMode) {
         // Log if wires are available in merged inventory
@@ -1469,9 +1567,72 @@ class ProductionGameService extends ChangeNotifier {
           GameLogger.info('Auto-build ($tier): wires available in merged inventory: $wiresAvailable');
         }
       }
-      
       final productsCopy = Map<String, int>.from(_state.products);
-      final capacity = _state.autoBuildProductCapacity[tier] ?? AutoBuildConstants.defaultProductCapacity;
+      int capacity = _state.autoBuildProductCapacity[tier] ?? AutoBuildConstants.defaultProductCapacity;
+      // Ensure capacity accommodates player's min reserve so storefront sales aren't starved
+      if (_state.autoSellEnabled && _state.autoSellMinReserve > 0) {
+        if (_state.autoSellMinReserve + 2 > capacity) {
+          capacity = _state.autoSellMinReserve + 2;
+        }
+      }
+      // If corporate contracts require more units (directly or as precursor sub-products), expand per-product capacity
+      final perProductCaps = <String, int>{};
+      final contractProductDemands = <String, int>{};
+      if (_state.autoSellFulfillContracts) {
+        void addContractDemands(String pId, int count, int depth) {
+          if (depth > 4) return;
+          final prod = GameData.getProduct(pId);
+          if (prod == null || !_state.isProductUnlocked(pId)) return;
+          if (_state.factoryTier == 1 && prod.levelId != ProductLevel.basicParts) return;
+          if (_state.factoryTier == 2 && prod.levelId == ProductLevel.complex) return;
+
+          final cur = contractProductDemands[pId] ?? 0;
+          if (count > cur) {
+            contractProductDemands[pId] = count;
+          }
+          for (final req in prod.requiredMaterials.entries) {
+            if (GameData.getProduct(req.key) != null) {
+              addContractDemands(req.key, req.value * count, depth + 1);
+            }
+          }
+        }
+
+        for (final contract in _state.corporateContracts) {
+          if (contract.status == ContractStatus.available && !contract.isExpired) {
+            bool canProduce = true;
+            for (final pId in contract.requiredProducts.keys) {
+              final prod = GameData.getProduct(pId);
+              if (prod == null || !_state.isProductUnlocked(pId)) {
+                canProduce = false;
+                break;
+              }
+              if (_state.factoryTier == 1 && prod.levelId != ProductLevel.basicParts) {
+                canProduce = false;
+                break;
+              }
+              if (_state.factoryTier == 2 && prod.levelId == ProductLevel.complex) {
+                canProduce = false;
+                break;
+              }
+            }
+            if (!canProduce) continue;
+
+            for (final entry in contract.requiredProducts.entries) {
+              addContractDemands(entry.key, entry.value, 0);
+            }
+          }
+        }
+
+        for (final pId in productOrder) {
+          final demanded = contractProductDemands[pId] ?? 0;
+          if (demanded > 0) {
+            final needed = demanded + _state.autoSellMinReserve + 3;
+            perProductCaps[pId] = math.max(capacity, needed);
+          } else {
+            perProductCaps[pId] = capacity;
+          }
+        }
+      }
       
       // Calculate queued product counts (items currently in production or queued)
       final queuedProductCounts = <String, int>{};
@@ -1480,6 +1641,60 @@ class ProductionGameService extends ChangeNotifier {
       }
       
       final throughputLevel = math.max(1, getAutoBuildThroughputLevel(tier));
+
+      // Filter productOrder to protect materials required by starving pinned products below cap across all tiers
+      final allPinnedProducts = <String>{};
+      for (final list in _state.autoBuildPriorityOrder.values) {
+        allPinnedProducts.addAll(list);
+      }
+      List<String> effectiveOrder = List<String>.from(productOrder);
+      if (allPinnedProducts.isNotEmpty) {
+        final starvingPinnedMaterials = <String>{};
+        final pinnedPrecursors = <String>{};
+        void addPrecursors(String id, int depth) {
+          if (depth > 4) return;
+          final p = GameData.getProduct(id);
+          if (p == null) return;
+          for (final req in p.requiredMaterials.keys) {
+            if (GameData.getProduct(req) != null) {
+              pinnedPrecursors.add(req);
+              addPrecursors(req, depth + 1);
+            }
+          }
+        }
+        for (final pId in allPinnedProducts) {
+          addPrecursors(pId, 0);
+          final currentStock = (_state.products[pId] ?? 0) + (queuedProductCounts[pId] ?? 0);
+          final pCap = perProductCaps[pId] ?? capacity;
+          if (currentStock < pCap) {
+            starvingPinnedMaterials.add(pId);
+            final p = GameData.getProduct(pId);
+            if (p != null) {
+              starvingPinnedMaterials.addAll(p.requiredMaterials.keys);
+            }
+          }
+        }
+        if (starvingPinnedMaterials.isNotEmpty) {
+          effectiveOrder = productOrder.where((pId) {
+            if (allPinnedProducts.contains(pId)) return true;
+            if (pinnedPrecursors.contains(pId)) return true;
+            final recipe = productRecipes[pId];
+            if (recipe == null) return true;
+            return !recipe.keys.any((mat) => starvingPinnedMaterials.contains(mat));
+          }).toList();
+        }
+      }
+
+      // Prioritize contract-demanded products in effective build order
+      if (contractProductDemands.isNotEmpty) {
+        effectiveOrder.sort((a, b) {
+          final aDemanded = (contractProductDemands[a] ?? 0) > 0 ? 0 : 1;
+          final bDemanded = (contractProductDemands[b] ?? 0) > 0 ? 0 : 1;
+          if (aDemanded != bDemanded) return aDemanded.compareTo(bDemanded);
+          return 0;
+        });
+      }
+
       final result = machine_builder.performAutoBuildTick(
         productInventory: productsCopy,
         materialInventory: materialsCopy,
@@ -1488,8 +1703,9 @@ class ProductionGameService extends ChangeNotifier {
         queuedProductCounts: queuedProductCounts,
         machinesEnabled: machineCount,
         buildsPerMachinePerTick: AutoBuildConstants.buildsPerMachinePerTick, // 3 units per machine
-        productOrder: productOrder,
+        productOrder: effectiveOrder,
         productCap: capacity,
+        perProductCaps: perProductCaps.isNotEmpty ? perProductCaps : null,
       );
       
       // Update state and enqueue production tasks if any items were built
@@ -1620,9 +1836,7 @@ class ProductionGameService extends ChangeNotifier {
             // The material portion was the original material count
             final originalMaterial = _state.materials[matId] ?? 0;
             final originalProduct = _state.products[matId] ?? 0;
-            final originalTotal = originalMaterial + originalProduct;
-            final remainingTotal = materialsCopy[matId] ?? 0;
-            final totalConsumed = originalTotal - remainingTotal;
+            final totalConsumed = result.materialsConsumed[matId] ?? 0;
             
             // Consume from materials first, then products
             final materialConsumed = math.min(totalConsumed, originalMaterial);
@@ -1652,20 +1866,15 @@ class ProductionGameService extends ChangeNotifier {
             continue;
           }
           
-          if (materialsCopy.containsKey(productId)) {
-            // Calculate how much was consumed
+          final consumed = result.materialsConsumed[productId] ?? 0;
+          if (consumed > 0) {
             final originalAmount = _state.products[productId] ?? 0;
-            final remainingAmount = materialsCopy[productId] ?? 0;
-            final consumed = originalAmount - remainingAmount;
-            
-            if (consumed > 0) {
-              // Deduct consumed amount from product inventory
-              final newAmount = math.max(0, originalAmount - consumed);
-              if (newAmount > 0) {
-                updatedProducts[productId] = newAmount;
-              } else {
-                updatedProducts.remove(productId);
-              }
+            // Deduct consumed amount from product inventory
+            final int newAmount = math.max(0, originalAmount - consumed).toInt();
+            if (newAmount > 0) {
+              updatedProducts[productId] = newAmount;
+            } else {
+              updatedProducts.remove(productId);
             }
           }
         }
@@ -1788,6 +1997,24 @@ class ProductionGameService extends ChangeNotifier {
     _saveGameStateOptimized();
   }
 
+  /// Exposed for testing the auto-sell activity log capacity and order
+  @visibleForTesting
+  void recordAutoSellDispatchForTest({
+    AutoSellActionType actionType = AutoSellActionType.batchDispatch,
+    required String title,
+    required Map<String, int> items,
+    required double totalRevenue,
+    String? clientOrBatchName,
+  }) {
+    _recordAutoSellDispatch(
+      actionType: actionType,
+      title: title,
+      items: items,
+      totalRevenue: totalRevenue,
+      clientOrBatchName: clientOrBatchName,
+    );
+  }
+
   /// Process auto-sell tick if enabled and interval has elapsed (Phase 12: Sales Hub Selling Automation)
   /// Dispatches real logistics shipments taking 1 fleet slot, respecting whitelist, reserve, and carrier limits.
   void _processAutoSellTick({bool force = false}) {
@@ -1845,8 +2072,24 @@ class ProductionGameService extends ChangeNotifier {
         fleet.maxPayloadUnits,
       );
 
+      final contractBuffer = _state.b2bContractBuffer;
+      final bool hasHigherTierMachines =
+          (_state.autoBuildMachinesOwned[ProductLevel.intermediate.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.complex.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.retail.name] ?? 0) > 0;
+
+      int getProductReserve(String prodId) {
+        final prod = GameData.getProduct(prodId);
+        final base = _state.autoSellMinReserve + (contractBuffer[prodId] ?? 0);
+        if (prod != null && prod.levelId == ProductLevel.basicParts && hasHigherTierMachines) {
+          return base + 3;
+        }
+        return base;
+      }
+
       final eligibleProductIds = _state.autoSellWhitelistedProductIds
-          .where((id) => ((_state.products[id] ?? 0) - _state.autoSellMinReserve) > 0)
+          .where((id) =>
+              ((_state.products[id] ?? 0) - getProductReserve(id)) > 0)
           .toList();
 
       if (eligibleProductIds.isEmpty) {
@@ -1867,7 +2110,8 @@ class ProductionGameService extends ChangeNotifier {
           if (maxBatchUnits <= 0) break;
           if (!_state.autoSellWhitelistedProductIds.contains(prod.id)) continue;
           final stock = _state.products[prod.id] ?? 0;
-          final available = math.max(0, stock - _state.autoSellMinReserve);
+          final reserved = getProductReserve(prod.id);
+          final available = math.max(0, stock - reserved);
           if (available <= 0) continue;
           if (batch.length >= fleet.maxProductVarieties &&
               !batch.containsKey(prod.id)) {
@@ -1889,7 +2133,8 @@ class ProductionGameService extends ChangeNotifier {
           if (maxBatchUnits <= 0) break;
           if (batch.containsKey(id)) continue;
           final stock = _state.products[id] ?? 0;
-          final available = math.max(0, stock - _state.autoSellMinReserve);
+          final reserved = getProductReserve(id);
+          final available = math.max(0, stock - reserved);
           if (available <= 0) continue;
           if (batch.length >= fleet.maxProductVarieties) continue;
           final take = math.min(
@@ -2032,10 +2277,29 @@ class ProductionGameService extends ChangeNotifier {
 
     // Check B2B corporate contracts if enabled (bypasses min reserve)
     if (_state.autoSellFulfillContracts) {
+      final bool hasHigherTierMachines =
+          (_state.autoBuildMachinesOwned[ProductLevel.intermediate.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.complex.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.retail.name] ?? 0) > 0;
+
       for (final contract in _state.corporateContracts) {
         if (contract.status == ContractStatus.available &&
             !contract.isExpired &&
             contract.canFulfill(_state.products)) {
+          if (hasHigherTierMachines) {
+            bool hasPrecursorReserve = true;
+            for (final entry in contract.requiredProducts.entries) {
+              final prod = GameData.getProduct(entry.key);
+              if (prod != null && prod.levelId == ProductLevel.basicParts) {
+                if ((_state.products[entry.key] ?? 0) < entry.value + 3) {
+                  hasPrecursorReserve = false;
+                  break;
+                }
+              }
+            }
+            if (!hasPrecursorReserve) continue;
+          }
+
           final transitSeconds = _calculateContractShippingTime(contract);
           return AutoSellNextAction(
             actionType: AutoSellActionType.b2bContract,
@@ -2059,8 +2323,24 @@ class ProductionGameService extends ChangeNotifier {
         fleet.maxPayloadUnits,
       );
 
+      final contractBuffer = _state.b2bContractBuffer;
+      final bool hasHigherTierMachines =
+          (_state.autoBuildMachinesOwned[ProductLevel.intermediate.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.complex.name] ?? 0) > 0 ||
+          (_state.autoBuildMachinesOwned[ProductLevel.retail.name] ?? 0) > 0;
+
+      int getProductReserve(String prodId) {
+        final prod = GameData.getProduct(prodId);
+        final base = _state.autoSellMinReserve + (contractBuffer[prodId] ?? 0);
+        if (prod != null && prod.levelId == ProductLevel.basicParts && hasHigherTierMachines) {
+          return base + 3;
+        }
+        return base;
+      }
+
       final eligibleProductIds = _state.autoSellWhitelistedProductIds
-          .where((id) => ((_state.products[id] ?? 0) - _state.autoSellMinReserve) > 0)
+          .where((id) =>
+              ((_state.products[id] ?? 0) - getProductReserve(id)) > 0)
           .toList();
 
       if (eligibleProductIds.isEmpty) {
@@ -2093,7 +2373,8 @@ class ProductionGameService extends ChangeNotifier {
           if (maxBatchUnits <= 0) break;
           if (!_state.autoSellWhitelistedProductIds.contains(prod.id)) continue;
           final stock = _state.products[prod.id] ?? 0;
-          final available = math.max(0, stock - _state.autoSellMinReserve);
+          final reserved = getProductReserve(prod.id);
+          final available = math.max(0, stock - reserved);
           if (available <= 0) continue;
           if (batch.length >= fleet.maxProductVarieties &&
               !batch.containsKey(prod.id)) {
@@ -2115,7 +2396,8 @@ class ProductionGameService extends ChangeNotifier {
           if (maxBatchUnits <= 0) break;
           if (batch.containsKey(id)) continue;
           final stock = _state.products[id] ?? 0;
-          final available = math.max(0, stock - _state.autoSellMinReserve);
+          final reserved = getProductReserve(id);
+          final available = math.max(0, stock - reserved);
           if (available <= 0) continue;
           if (batch.length >= fleet.maxProductVarieties) continue;
           final take = math.min(
@@ -2262,6 +2544,54 @@ class ProductionGameService extends ChangeNotifier {
     for (int i = 0; i < _scheduledContractRefills.length; i++) {
       _scheduledContractRefills[i] = _scheduledContractRefills[i].subtract(duration);
     }
+  }
+
+  /// Fast-forwards the simulation by [duration] for automated playtesting and simulation harnesses.
+  /// Shifts all active timestamps (tasks, shipments, auto-tick timers, contract refills, and expiration) backwards by [duration].
+  @visibleForTesting
+  void fastForwardSimulation(Duration duration) {
+    // 1. Fast forward scheduled contract refills
+    for (int i = 0; i < _scheduledContractRefills.length; i++) {
+      _scheduledContractRefills[i] = _scheduledContractRefills[i].subtract(duration);
+    }
+
+    // 2. Fast forward auto-sell tick timer
+    if (_lastAutoSellTick != null) {
+      _lastAutoSellTick = _lastAutoSellTick!.subtract(duration);
+    }
+
+    // 3. Fast forward active production tasks
+    final updatedProductions = _state.activeProductions.map((task) {
+      return task.copyWith(startTime: task.startTime.subtract(duration));
+    }).toList();
+
+    // 4. Fast forward active shipping orders
+    final updatedShipping = _state.activeShippingOrders.map((order) {
+      return order.copyWith(startTime: order.startTime.subtract(duration));
+    }).toList();
+
+    // 5. Fast forward auto-buy tick
+    final updatedAutoBuyTick = _state.lastAutoBuyTick?.subtract(duration);
+
+    // 6. Fast forward auto-build ticks
+    final updatedAutoBuildTicks = <String, DateTime?>{};
+    for (final entry in _state.lastAutoBuildTick.entries) {
+      updatedAutoBuildTicks[entry.key] = entry.value?.subtract(duration);
+    }
+
+    // 7. Fast forward contract expirations
+    final updatedContracts = _state.corporateContracts.map((c) {
+      return c.copyWith(expiresAt: c.expiresAt.subtract(duration));
+    }).toList();
+
+    // 8. Update state
+    _state = _state.copyWith(
+      activeProductions: updatedProductions,
+      activeShippingOrders: updatedShipping,
+      lastAutoBuyTick: updatedAutoBuyTick,
+      lastAutoBuildTick: updatedAutoBuildTicks,
+      corporateContracts: updatedContracts,
+    );
   }
 
   @visibleForTesting
@@ -3991,6 +4321,22 @@ class ProductionGameService extends ChangeNotifier {
 
     // Re-evaluate unlock status with the new tier
     _checkAndUpdateUnlocks();
+
+    // Refresh available corporate contracts with newly unlocked tier opportunities
+    final keptContracts = _state.corporateContracts.where((c) =>
+      c.status == ContractStatus.active || c.status == ContractStatus.shipping
+    ).toList();
+    while (keptContracts.length < _state.maxContractSlots) {
+      final newC = _generateNewContract(keptContracts);
+      if (newC != null) {
+        keptContracts.add(newC);
+      } else {
+        break;
+      }
+    }
+    _state = _state.copyWith(corporateContracts: keptContracts);
+    _persistenceService.markDirty('contracts');
+
     notifyListeners();
     await _saveGameStateOptimized();
 
@@ -4306,13 +4652,28 @@ class ProductionGameService extends ChangeNotifier {
     final product = GameData.getProduct(productId);
     if (product == null) return null;
 
-    // Retail: 5-25 units
-    final qty = 5 + random.nextInt(21); // 5 to 25
+    // Retail quantities scaled by tier: T1: 5-12, T2: 6-14, T3+: 10-20
+    final int qty;
+    switch (_state.factoryTier) {
+      case 1:
+        qty = 5 + random.nextInt(8); // 5 to 12
+        break;
+      case 2:
+        qty = 6 + random.nextInt(9); // 6 to 14
+        break;
+      default:
+        qty = 10 + random.nextInt(11); // 10 to 20
+    }
 
-    // Premium pricing: 1.6x market price
+    // Premium pricing with tier-scaled completion bounty
     final clientBonusMultiplier = _state.getContractBonusMultiplier(client.id);
-    final cashReward =
-        (product.sellPrice * qty * 1.6 * (1.0 + clientBonusMultiplier)).roundToDouble();
+    final bounty = B2BContractConstants.getBaseContractBounty(_state.factoryTier);
+    final cashReward = ((product.sellPrice *
+                qty *
+                B2BContractConstants.retailMultiplier *
+                (1.0 + clientBonusMultiplier)) +
+            bounty)
+        .roundToDouble();
 
     final repReward = B2BContractConstants.retailContractRepReward;
 
@@ -4426,15 +4787,21 @@ class ProductionGameService extends ChangeNotifier {
       }
       requiredProducts[productId] = qty;
 
-      // Bulk pricing: 1.2x market price
+      // Bulk pricing: manufacturing multiplier + client reputation bonus
       final clientBonusMultiplier = _state.getContractBonusMultiplier(client.id);
-      totalCashReward +=
-          product.sellPrice * qty * 1.2 * (1.0 + clientBonusMultiplier);
+      totalCashReward += product.sellPrice *
+          qty *
+          B2BContractConstants.manufacturingMultiplier *
+          (1.0 + clientBonusMultiplier);
       totalRepReward +=
           B2BContractConstants.manufacturingContractRepRewardPerLine;
     }
 
     if (requiredProducts.isEmpty) return null;
+
+    // Add completion bounty per contract based on factory tier
+    final bounty = B2BContractConstants.getBaseContractBounty(_state.factoryTier);
+    totalCashReward += bounty;
 
     final durationMinutes = 20 + (_state.factoryTier * 5);
     final now = DateTime.now();

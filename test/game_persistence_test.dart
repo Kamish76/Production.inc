@@ -237,16 +237,15 @@ void main() {
           autoBuildPriorityOrder: {
             'basicParts': ['gear', 'wire'],
           },
+          lastAutoBuildTick: const {},
           corporateContracts: [
             CorporateContract(
               id: 'contract_test_1',
               clientId: 'client_apex',
               title: 'Apex Supply',
               description: 'Urgent parts shipment',
-              contractType: 'retail',
-              targetProductId: 'box',
-              requiredQuantity: 10,
-              deliveredQuantity: 10,
+              contractType: ContractType.retail,
+              requiredProducts: const {'box': 10},
               cashReward: 500.0,
               repReward: 20,
               expiresAt: now.add(const Duration(hours: 2)),

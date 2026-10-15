@@ -11,6 +11,7 @@ void main() {
       final testDbName = 'test_b2b_buffer_${DateTime.now().microsecondsSinceEpoch}.db';
       GamePersistenceService.initializeDatabaseFactory(testDatabaseName: testDbName);
       gameService = ProductionGameService(testMode: true);
+      gameService.devRefreshContracts();
     });
 
     tearDown(() {
@@ -186,7 +187,7 @@ void main() {
       );
 
       final map = contract.toMap();
-      expect(map['completed_at'], now.toIso8601String());
+      expect(map['completed_at'], now.millisecondsSinceEpoch);
 
       final restored = CorporateContract.fromMap(map);
       expect(restored.completedAt, isNotNull);
@@ -197,16 +198,16 @@ void main() {
     test('Auto-sell log stores up to 50 entries and retains older entries', () {
       for (int i = 0; i < 40; i++) {
         gameService.recordAutoSellDispatchForTest(
-          channel: 'b2b',
-          productCount: i + 1,
-          revenue: (i + 1) * 100.0,
-          details: 'Dispatched order #$i',
+          title: 'Dispatched order #$i',
+          items: {'box': i + 1},
+          totalRevenue: (i + 1) * 100.0,
+          clientOrBatchName: 'Apex Telecom',
         );
       }
 
-      expect(gameService.state.recentAutoSoldLogs.length, 40);
-      expect(gameService.state.recentAutoSoldLogs.first.details, 'Dispatched order #39');
-      expect(gameService.state.recentAutoSoldLogs.last.details, 'Dispatched order #0');
+      expect(gameService.state.autoSellRecentLog.length, 40);
+      expect(gameService.state.autoSellRecentLog.first.title, 'Dispatched order #39');
+      expect(gameService.state.autoSellRecentLog.last.title, 'Dispatched order #0');
     });
   });
 }

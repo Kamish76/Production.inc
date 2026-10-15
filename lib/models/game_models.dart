@@ -160,6 +160,24 @@ class ShippingOrder {
     this.contractId,
   });
 
+  ShippingOrder copyWith({
+    String? id,
+    List<ShippingItem>? items,
+    DateTime? startTime,
+    double? totalShippingTime,
+    double? totalRevenue,
+    String? contractId,
+  }) {
+    return ShippingOrder(
+      id: id ?? this.id,
+      items: items ?? this.items,
+      startTime: startTime ?? this.startTime,
+      totalShippingTime: totalShippingTime ?? this.totalShippingTime,
+      totalRevenue: totalRevenue ?? this.totalRevenue,
+      contractId: contractId ?? this.contractId,
+    );
+  }
+
   // Helper method to calculate shipping time using new formula
   static double calculateTotalShippingTime(
     List<ShippingItem> items,

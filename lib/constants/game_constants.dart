@@ -66,19 +66,19 @@ class EconomicConstants {
   static const double retailProfitPerSecond = 0.5;
 
   /// Minimum profit margin for basic parts
-  static const double basicPartsMinProfitMargin = 0.05; // 5%
+  static const double basicPartsMinProfitMargin = 0.25; // 25%
 
   /// Maximum profit margin for basic parts
-  static const double basicPartsMaxProfitMargin = 0.15; // 15%
+  static const double basicPartsMaxProfitMargin = 0.60; // 60%
 
   /// Minimum profit for basic parts (overrides percentage when higher)
-  static const double basicPartsMinProfit = 1.0;
+  static const double basicPartsMinProfit = 3.0;
 
   /// Target profit margin for intermediate parts
-  static const double intermediatePartsTargetMargin = 0.20; // 20%
+  static const double intermediatePartsTargetMargin = 0.40; // 40%
 
   /// Target profit margin for complex parts
-  static const double complexPartsTargetMargin = 0.14; // 14%
+  static const double complexPartsTargetMargin = 0.35; // 35%
 }
 
 // ==================================================
@@ -436,6 +436,28 @@ class B2BContractConstants {
 
   /// Base reputation XP awarded per product line in a Manufacturing contract (was 30)
   static const int manufacturingContractRepRewardPerLine = 3;
+
+  /// Base corporate contract completion bounty scaling with factory tier to provide early capitalization
+  static double getBaseContractBounty(int factoryTier) {
+    switch (factoryTier) {
+      case 1:
+        return 800.0;
+      case 2:
+        return 8500.0;
+      case 3:
+        return 22000.0;
+      case 4:
+        return 60000.0;
+      default:
+        return factoryTier * 1000.0;
+    }
+  }
+
+  /// Retail contract price multiplier
+  static const double retailMultiplier = 2.5;
+
+  /// Manufacturing contract price multiplier
+  static const double manufacturingMultiplier = 1.5;
 
   /// Reputation XP thresholds required for each corporate standing level
   static const int level1Threshold = 100;  // Partner (~10 contracts)
