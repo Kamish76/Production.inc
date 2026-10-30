@@ -51,6 +51,8 @@ class ProductUnlockService {
       gameState.products.length,
       gameState.unlockedProducts.length,
       gameState.unlockedPrestigePerks.length,
+      gameState.shippingHistory.length,
+      gameState.lifetimeShippedProducts.length,
     );
     for (final e in gameState.materials.entries) {
       h = Object.hash(h, e.key, e.value);

@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
-import 'package:sqflite/sqflite.dart' as sqflite;
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/game_state.dart';
 import '../models/game_models.dart';
@@ -15,7 +14,7 @@ class GamePersistenceService {
     static String _databaseName = 'production_inc_save.db';
   static const String _backupDatabaseName = 'production_inc_backup.db';
   static const int _databaseVersion =
-      17; // Updated for Auto-Build Queue Priority & Product Pinning
+      18; // Updated for Lifetime Shipped Products
 
   Database? _database;
 
@@ -111,7 +110,7 @@ class GamePersistenceService {
       }
 
       // Create backup before migration
-      await _createDatabaseBackup();
+      await _createDatabaseBackup(db);
 
       // Perform version-specific migrations
       for (int version = oldVersion + 1; version <= newVersion; version++) {
@@ -195,6 +194,10 @@ class GamePersistenceService {
       case 17:
         // Auto-Build Queue Priority & Product Pinning
         await _migrateToVersion17(db);
+        break;
+      case 18:
+        // Persistent Lifetime Cumulative Shipped Counts
+        await _migrateToVersion18(db);
         break;
       default:
         if (kDebugMode) {
@@ -1015,11 +1018,53 @@ class GamePersistenceService {
     }
   }
 
-  /// Create backup of existing database before major operations
-  Future<void> _createDatabaseBackup() async {
-    if (_database == null) return;
-
+  /// Migration to version 18 (Persistent Lifetime Cumulative Shipped Counts)
+  Future<void> _migrateToVersion18(Database db) async {
+    if (kDebugMode) {
+      print('Starting migration to version 18 (Lifetime Shipped Products)');
+    }
     try {
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS lifetime_shipped_products (
+          product_id TEXT PRIMARY KEY,
+          quantity INTEGER NOT NULL
+        )
+      ''');
+      if (kDebugMode) print('Created lifetime_shipped_products table');
+
+      // Populate from shipping_history_items if table exists and has rows
+      await db.execute('''
+        INSERT OR REPLACE INTO lifetime_shipped_products (product_id, quantity)
+        SELECT product_id, SUM(quantity)
+        FROM shipping_history_items
+        GROUP BY product_id
+      ''');
+      if (kDebugMode) {
+        print('Populated lifetime_shipped_products from shipping_history_items');
+      }
+    } catch (e) {
+      if (kDebugMode) print('Migration warning (lifetime_shipped_products): $e');
+    }
+
+    if (kDebugMode) {
+      print('Migration to version 18 completed');
+    }
+  }
+
+  /// Create backup of existing database before major operations
+  Future<void> _createDatabaseBackup([Database? db]) async {
+    try {
+      final activeDb = db ?? _database;
+      if (activeDb != null && activeDb.isOpen) {
+        try {
+          await activeDb.rawQuery('PRAGMA wal_checkpoint(FULL)');
+        } catch (e) {
+          if (kDebugMode) {
+            print('WAL checkpoint warning during backup: $e');
+          }
+        }
+      }
+
       final dbPath = await getDatabasesPath();
       final sourcePath = '$dbPath/$_databaseName';
       final backupPath = '$dbPath/$_backupDatabaseName';
@@ -1216,6 +1261,12 @@ class GamePersistenceService {
           items TEXT NOT NULL,
           total_revenue REAL NOT NULL,
           client_or_batch_name TEXT
+        )
+      ''');
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS lifetime_shipped_products (
+          product_id TEXT PRIMARY KEY,
+          quantity INTEGER NOT NULL
         )
       ''');
 
@@ -1579,6 +1630,14 @@ class GamePersistenceService {
       )
     ''');
 
+    // Lifetime shipped products table (Version 18)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS lifetime_shipped_products (
+        product_id TEXT PRIMARY KEY,
+        quantity INTEGER NOT NULL
+      )
+    ''');
+
     // Insert initial game state record
     await db.insert('game_state', {
       'id': 1,
@@ -1623,6 +1682,7 @@ class GamePersistenceService {
       await _saveRedeemedCodes(txn, state);
       await _saveAutoSellWhitelist(txn, state);
       await _saveAutoSellLog(txn, state);
+      await _saveLifetimeShippedProducts(txn, state);
     });
   }
 
@@ -1755,6 +1815,22 @@ class GamePersistenceService {
         'product_id': productId,
         'unlocked_time': DateTime.now().millisecondsSinceEpoch,
       });
+    }
+  }
+
+  /// Save lifetime shipped products (Version 18)
+  Future<void> _saveLifetimeShippedProducts(
+    DatabaseExecutor txn,
+    GameState state,
+  ) async {
+    await txn.delete('lifetime_shipped_products');
+    for (final entry in state.lifetimeShippedProducts.entries) {
+      if (entry.value > 0) {
+        await txn.insert('lifetime_shipped_products', {
+          'product_id': entry.key,
+          'quantity': entry.value,
+        });
+      }
     }
   }
 
@@ -1958,6 +2034,7 @@ class GamePersistenceService {
     final redeemedCodes = await _loadRedeemedCodes(db);
     final autoSellWhitelistedProductIds = await _loadAutoSellWhitelist(db);
     final autoSellRecentLog = await _loadAutoSellLog(db);
+    final lifetimeShippedProducts = await _loadLifetimeShippedProducts(db);
 
     return GameState(
       money: money,
@@ -2006,7 +2083,25 @@ class GamePersistenceService {
       lifetimeUnitsShipped: lifetimeUnitsShipped,
       unlockedPrestigePerks: unlockedPrestigePerks,
       redeemedCodes: redeemedCodes,
+      lifetimeShippedProducts: lifetimeShippedProducts,
     );
+  }
+
+  /// Load lifetime shipped products from database
+  Future<Map<String, int>> _loadLifetimeShippedProducts(Database db) async {
+    try {
+      final result = await db.query('lifetime_shipped_products');
+      final lifetime = <String, int>{};
+      for (final row in result) {
+        lifetime[row['product_id'] as String] = row['quantity'] as int;
+      }
+      return lifetime;
+    } catch (e) {
+      if (kDebugMode) {
+        print('Warning loading lifetime shipped products: $e');
+      }
+      return <String, int>{};
+    }
   }
 
   /// Load materials inventory from database
@@ -2505,6 +2600,8 @@ class GamePersistenceService {
       await txn.delete('redeemed_codes');
       await txn.delete('auto_sell_whitelist');
       await txn.delete('auto_sell_log');
+      await txn.delete('unlocked_products');
+      await txn.delete('lifetime_shipped_products');
 
       // Reset game state to defaults
       await txn.update(
@@ -2605,17 +2702,19 @@ class GamePersistenceService {
 
       // Create backup before major operations
       if (forceFullSave) {
-        await _createDatabaseBackup();
+        await _createDatabaseBackup(db);
       }
 
-      if (_isDirtyStateEnabled && !forceFullSave && _dirtyTables.isNotEmpty) {
-        await _saveIncrementalChanges(db, state);
+      final tablesToSave = Set<String>.from(_dirtyTables);
+
+      if (_isDirtyStateEnabled && !forceFullSave && tablesToSave.isNotEmpty) {
+        await _saveIncrementalChanges(db, state, tablesToSave);
       } else {
         await _saveFullGameState(db, state);
       }
 
       // Clear dirty state after successful save
-      _dirtyTables.clear();
+      _dirtyTables.removeAll(tablesToSave);
     } catch (e) {
       if (kDebugMode) {
         print('Error saving game state: $e');
@@ -2626,7 +2725,12 @@ class GamePersistenceService {
   }
 
   /// Save only changed data for performance optimization
-  Future<void> _saveIncrementalChanges(Database db, GameState state) async {
+  Future<void> _saveIncrementalChanges(
+    Database db,
+    GameState state, [
+    Set<String>? dirtySnapshot,
+  ]) async {
+    final dirty = dirtySnapshot ?? _dirtyTables;
     await db.transaction((txn) async {
       // Always update core game state
       await txn.update(
@@ -2637,19 +2741,19 @@ class GamePersistenceService {
       );
 
       // Save only dirty tables
-      if (_dirtyTables.contains('materials')) {
+      if (dirty.contains('materials')) {
         await _saveMaterialsOptimized(txn, state.materials);
       }
 
-      if (_dirtyTables.contains('products')) {
+      if (dirty.contains('products')) {
         await _saveProductsOptimized(txn, state.products);
       }
 
-      if (_dirtyTables.contains('productions')) {
+      if (dirty.contains('productions')) {
         await _saveProductionsOptimized(txn, state.activeProductions);
       }
 
-      if (_dirtyTables.contains('shipping')) {
+      if (dirty.contains('shipping')) {
         await _saveShippingOptimized(
           txn,
           state.activeShippingOrders,
@@ -2657,7 +2761,7 @@ class GamePersistenceService {
         );
       }
 
-      if (_dirtyTables.contains('preferences')) {
+      if (dirty.contains('preferences')) {
         await _saveAllQuantityPreferencesOptimized(
           txn,
           state.buildQuantityPreferences,
@@ -2667,42 +2771,50 @@ class GamePersistenceService {
       }
 
       // Save automation data (auto-buy and auto-build machines) - v1.5.0
-      if (_dirtyTables.contains('automation')) {
+      if (dirty.contains('automation')) {
         await _saveAutomationDataOptimized(txn, state);
       }
 
-      if (_dirtyTables.contains('contracts')) {
+      if (dirty.contains('contracts')) {
         await _saveContracts(txn, state);
       }
 
-      if (_dirtyTables.contains('reputation')) {
+      if (dirty.contains('reputation')) {
         await _saveReputation(txn, state);
       }
 
-      if (_dirtyTables.contains('technologies')) {
+      if (dirty.contains('technologies')) {
         await _saveTechnologies(txn, state);
       }
 
-      if (_dirtyTables.contains('prestige')) {
+      if (dirty.contains('prestige')) {
         await _savePrestigePerks(txn, state);
       }
 
-      if (_dirtyTables.contains('redeemed_codes')) {
+      if (dirty.contains('redeemed_codes')) {
         await _saveRedeemedCodes(txn, state);
       }
 
-      if (_dirtyTables.contains('auto_sell_whitelist')) {
+      if (dirty.contains('auto_sell_whitelist')) {
         await _saveAutoSellWhitelist(txn, state);
       }
 
-      if (_dirtyTables.contains('auto_sell_log')) {
+      if (dirty.contains('auto_sell_log')) {
         await _saveAutoSellLog(txn, state);
+      }
+
+      if (dirty.contains('unlocked_products')) {
+        await _saveUnlockedProducts(txn, state);
+      }
+
+      if (dirty.contains('lifetime_shipped')) {
+        await _saveLifetimeShippedProducts(txn, state);
       }
     });
 
     if (kDebugMode) {
       print(
-        'Incremental save completed for tables: ${_dirtyTables.join(", ")}',
+        'Incremental save completed for tables: ${dirty.join(", ")}',
       );
     }
   }
@@ -2740,6 +2852,8 @@ class GamePersistenceService {
       await _saveRedeemedCodes(txn, state);
       await _saveAutoSellWhitelist(txn, state);
       await _saveAutoSellLog(txn, state);
+      await _saveUnlockedProducts(txn, state);
+      await _saveLifetimeShippedProducts(txn, state);
     });
   }
 

@@ -126,6 +126,7 @@ class GameState {
   final int lifetimeUnitsShipped; // All-time units shipped across all prestiges
   final Set<String> unlockedPrestigePerks; // Unlocked perk IDs
   final Set<String> redeemedCodes; // Persistent redeemed codes (e.g. PRODUCTION2026)
+  final Map<String, int> lifetimeShippedProducts; // Cumulative lifetime units shipped per product
 
   const GameState({
     this.money = 100.0, // Starting money
@@ -176,6 +177,7 @@ class GameState {
     this.lifetimeUnitsShipped = 0,
     this.unlockedPrestigePerks = const {},
     this.redeemedCodes = const {},
+    this.lifetimeShippedProducts = const {},
   });
 
   GameState copyWith({
@@ -227,6 +229,7 @@ class GameState {
     int? lifetimeUnitsShipped,
     Set<String>? unlockedPrestigePerks,
     Set<String>? redeemedCodes,
+    Map<String, int>? lifetimeShippedProducts,
   }) {
     return GameState(
       money: money ?? this.money,
@@ -285,6 +288,8 @@ class GameState {
       lifetimeUnitsShipped: lifetimeUnitsShipped ?? this.lifetimeUnitsShipped,
       unlockedPrestigePerks: unlockedPrestigePerks ?? this.unlockedPrestigePerks,
       redeemedCodes: redeemedCodes ?? this.redeemedCodes,
+      lifetimeShippedProducts:
+          lifetimeShippedProducts ?? this.lifetimeShippedProducts,
     );
   }
 
@@ -317,6 +322,10 @@ class GameState {
 
   // Calculate total quantity of a product shipped across all shipping history
   int getShippedProductCount(String productId) {
+    final lifetime = lifetimeShippedProducts[productId];
+    if (lifetime != null && lifetime > 0) {
+      return lifetime;
+    }
     int total = 0;
     for (final order in shippingHistory) {
       for (final item in order.items) {
@@ -695,6 +704,7 @@ class GameState {
       'lifetimeUnitsShipped': lifetimeUnitsShipped,
       'unlockedPrestigePerks': unlockedPrestigePerks.toList(),
       'redeemedCodes': redeemedCodes.toList(),
+      'lifetimeShippedProducts': lifetimeShippedProducts,
     };
   }
 
@@ -877,6 +887,11 @@ class GameState {
               json['redeemed_codes'] as List<dynamic>?)
           ?.map((e) => e.toString().trim().toUpperCase())
           .toSet() ??
+          const {},
+      lifetimeShippedProducts: (json['lifetimeShippedProducts'] as Map<String, dynamic>? ??
+              json['lifetime_shipped_products'] as Map<String, dynamic>?)?.map(
+            (k, v) => MapEntry(k, (v as num).toInt()),
+          ) ??
           const {},
     );
   }

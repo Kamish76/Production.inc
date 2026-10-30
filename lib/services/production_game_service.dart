@@ -63,12 +63,14 @@ class _MoneyAndHistory {
   final List<ShippingHistory> history;
   final List<CorporateContract> contracts;
   final Map<String, int> reputation;
+  final Map<String, int> lifetimeShipped;
 
   _MoneyAndHistory({
     required this.money,
     required this.history,
     required this.contracts,
     required this.reputation,
+    required this.lifetimeShipped,
   });
 }
 
@@ -406,13 +408,13 @@ class ProductionGameService extends ChangeNotifier {
   }
 
   @override
-  Future<void> dispose() async {
+  void dispose() {
     _updateTimer?.cancel();
     _saveTimer?.cancel();
     if (!_isTestMode) {
-      await _saveGameState(); // Save one final time before disposing (except in test mode)
+      unawaited(_saveGameState()); // Save one final time before disposing (except in test mode)
     }
-    await _persistenceService.dispose();
+    unawaited(_persistenceService.dispose());
     super.dispose();
   }
 
@@ -1552,9 +1554,16 @@ class ProductionGameService extends ChangeNotifier {
       // (products can be used as precursor materials for higher-tier products,
       // but protect inventory reserved for corporate contracts from being cannibalized)
       final materialsCopy = Map<String, int>.from(_state.materials);
-      final contractBuffer = _state.b2bContractBuffer;
+      final activeContractBuffer = <String, int>{};
+      for (final c in _state.corporateContracts) {
+        if (!c.isExpired && (c.status == ContractStatus.active || c.status == ContractStatus.shipping)) {
+          for (final entry in c.requiredProducts.entries) {
+            activeContractBuffer[entry.key] = (activeContractBuffer[entry.key] ?? 0) + entry.value;
+          }
+        }
+      }
       for (final entry in _state.products.entries) {
-        final reserved = contractBuffer[entry.key] ?? 0;
+        final reserved = activeContractBuffer[entry.key] ?? 0;
         final availableForCrafting = math.max(0, entry.value - reserved);
         materialsCopy[entry.key] = (materialsCopy[entry.key] ?? 0) + availableForCrafting;
       }
@@ -1663,6 +1672,7 @@ class ProductionGameService extends ChangeNotifier {
           }
         }
         for (final pId in allPinnedProducts) {
+          if (!_state.isProductUnlocked(pId)) continue;
           addPrecursors(pId, 0);
           final currentStock = (_state.products[pId] ?? 0) + (queuedProductCounts[pId] ?? 0);
           final pCap = perProductCaps[pId] ?? capacity;
@@ -2630,6 +2640,7 @@ class ProductionGameService extends ChangeNotifier {
       activeProductions: results.activeTasks,
       activeShippingOrders: results.activeShipping,
       shippingHistory: moneyAndHistory.history,
+      lifetimeShippedProducts: moneyAndHistory.lifetimeShipped,
     );
 
     if (results.completedTasks.isNotEmpty) {
@@ -2641,6 +2652,7 @@ class ProductionGameService extends ChangeNotifier {
       _persistenceService.markDirty('contracts');
       _persistenceService.markDirty('reputation');
       _persistenceService.markDirty('game_state');
+      _persistenceService.markDirty('lifetime_shipped');
     }
   }
 
@@ -2703,10 +2715,17 @@ class ProductionGameService extends ChangeNotifier {
     final newHistory = List<ShippingHistory>.from(_state.shippingHistory);
     final updatedContracts = List<CorporateContract>.from(_state.corporateContracts);
     final newReputation = Map<String, int>.from(_state.clientReputation);
+    final updatedLifetimeShipped = Map<String, int>.from(_state.lifetimeShippedProducts);
     bool contractsChanged = false;
 
     for (final order in completedShipping) {
       try {
+        // Accumulate shipped items into lifetimeShippedProducts
+        for (final item in order.items) {
+          updatedLifetimeShipped[item.productId] =
+              (updatedLifetimeShipped[item.productId] ?? 0) + item.quantity;
+        }
+
         // Add revenue with overflow protection
         newMoney = _addRevenueWithOverflowProtection(
           newMoney,
@@ -2721,6 +2740,14 @@ class ProductionGameService extends ChangeNotifier {
         totalRevenue: order.totalRevenue,
         );
         newHistory.add(historyEntry);
+
+        // Cap newHistory to prevent unbounded growth during long play sessions (Finding #6)
+        if (newHistory.length > LimitsConstants.maxShippingHistoryEntries) {
+          newHistory.removeRange(
+            0,
+            newHistory.length - LimitsConstants.maxShippingHistoryEntries,
+          );
+        }
 
         // Phase 9A: If this is a B2B contract shipment, complete the contract
         if (order.contractId != null || order.id.isNotEmpty) {
@@ -2759,6 +2786,7 @@ class ProductionGameService extends ChangeNotifier {
       history: newHistory,
       contracts: updatedContracts,
       reputation: newReputation,
+      lifetimeShipped: updatedLifetimeShipped,
     );
   }
 

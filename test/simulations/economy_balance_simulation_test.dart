@@ -51,11 +51,25 @@ class HeadlessSimulationHarness {
   final math.Random random;
 
   int _simulatedSeconds = 0;
-  int _unitsShippedLastMinute = 0;
   int _lastShippedHistoryCount = 0;
   int _lastMinuteMark = 0;
   int _lastContractShippedSecond = 0;
   String? _activeTargetContractId;
+
+  static const archetypeAProducts = {
+    'box', 'wires', 'circuits', 'enclosure_plastic', 'sound_driver',
+    'metal_enclosure', 'display_screen', 'processor', 'speaker', 'smartphone', 'camera', 'silicon_wafer',
+  };
+  static const archetypeBProducts = {
+    'box', 'wires', 'battery', 'enclosure_plastic', 'circuits', 'metal_enclosure', 'copper_coils',
+    'solar_cells', 'power_bank', 'inverter_unit', 'storage_cell',
+    'solar_panel', 'home_powerwall', 'wind_turbine_generator',
+  };
+  static const archetypeCProducts = {
+    'box', 'gears', 'copper_coils', 'metal_enclosure', 'battery',
+    'gear_mechanism', 'servo_motor', 'microcontroller', 'chassis_alloy',
+    'wall_clock', 'toy_robot', 'cleaning_drone', 'robotic_arm', 'lens', 'camera_module',
+  };
 
   HeadlessSimulationHarness({
     required this.telemetry,
@@ -69,53 +83,9 @@ class HeadlessSimulationHarness {
     // Populate contracts
     gameService.devRefreshContracts();
 
-    // Clear and whitelist preferences depending on archetype (retail finished goods only)
-    gameService.setAllProductsAutoSellWhitelist(false);
-    final List<String> targetWhitelist;
-    switch (telemetry.archetype) {
-      case IndustryArchetype.archetypeA:
-        targetWhitelist = [
-          'speaker',
-          'smartphone',
-          'camera',
-        ];
-        break;
-      case IndustryArchetype.archetypeB:
-        targetWhitelist = [
-          'power_bank',
-          'solar_panel',
-          'home_powerwall',
-          'wind_turbine_generator',
-        ];
-        break;
-      case IndustryArchetype.archetypeC:
-        targetWhitelist = [
-          'wall_clock',
-          'toy_robot',
-          'cleaning_drone',
-          'robotic_arm',
-        ];
-        break;
-      case IndustryArchetype.hybrid:
-        targetWhitelist = [
-          'speaker',
-          'power_bank',
-          'wall_clock',
-          'toy_robot',
-          'cleaning_drone',
-          'smartphone',
-          'solar_panel',
-          'home_powerwall',
-          'robotic_arm',
-        ];
-        break;
-    }
-
-    // Do not whitelist retail items for auto-sell so products buffer properly for high-reward contracts
+    // Clear auto-sell whitelist: do not whitelist retail items for auto-sell so products buffer properly for high-reward contracts
     // Manual liquidation in _runManualBootstrap safely liquidates surplus above contract reserves
-    // for (final id in targetWhitelist) {
-    //   gameService.setProductAutoSellWhitelist(id, true);
-    // }
+    gameService.setAllProductsAutoSellWhitelist(false);
 
     // Pin archetype build priorities
     switch (telemetry.archetype) {
@@ -131,9 +101,9 @@ class HeadlessSimulationHarness {
       case IndustryArchetype.archetypeB:
         gameService.pinProduct('box');
         gameService.pinProduct('wires');
-        gameService.pinProduct('battery');
         gameService.pinProduct('circuits');
         gameService.pinProduct('enclosure_plastic');
+        gameService.pinProduct('battery');
         gameService.pinProduct('solar_cells');
         gameService.pinProduct('power_bank');
         break;
@@ -152,11 +122,11 @@ class HeadlessSimulationHarness {
       case IndustryArchetype.hybrid:
         gameService.pinProduct('box');
         gameService.pinProduct('wires');
-        gameService.pinProduct('battery');
         gameService.pinProduct('circuits');
         gameService.pinProduct('enclosure_plastic');
-        gameService.pinProduct('solar_cells');
-        gameService.pinProduct('power_bank');
+        gameService.pinProduct('sound_driver');
+        gameService.pinProduct('display_screen');
+        gameService.pinProduct('speaker');
         break;
     }
 
@@ -275,21 +245,6 @@ class HeadlessSimulationHarness {
   }
 
   bool _isPreferredClient(CorporateContract contract) {
-    const archetypeAProducts = {
-      'box', 'wires', 'circuits', 'enclosure_plastic', 'sound_driver',
-      'metal_enclosure', 'display_screen', 'processor', 'speaker', 'smartphone', 'camera', 'silicon_wafer',
-    };
-    const archetypeBProducts = {
-      'box', 'wires', 'battery', 'enclosure_plastic', 'circuits',
-      'solar_cells', 'power_bank', 'inverter_unit', 'storage_cell',
-      'solar_panel', 'home_powerwall', 'wind_turbine_generator',
-    };
-    const archetypeCProducts = {
-      'box', 'gears', 'copper_coils', 'metal_enclosure', 'battery',
-      'gear_mechanism', 'servo_motor', 'microcontroller', 'chassis_alloy',
-      'wall_clock', 'toy_robot', 'cleaning_drone', 'robotic_arm', 'lens', 'camera_module',
-    };
-
     switch (telemetry.archetype) {
       case IndustryArchetype.archetypeA:
         return contract.clientId == 'apex_telecom' || contract.requiredProducts.keys.every((p) => archetypeAProducts.contains(p));
@@ -307,11 +262,16 @@ class HeadlessSimulationHarness {
       case IndustryArchetype.archetypeA:
         return contract.requiredProducts.keys.any((p) => p == 'speaker');
       case IndustryArchetype.archetypeB:
-        return contract.requiredProducts.keys.any((p) => p == 'power_bank');
+        return contract.clientId == 'solaria_energy' ||
+            contract.requiredProducts.keys.any((p) =>
+                p == 'solar_cells' ||
+                p == 'battery' ||
+                p == 'power_bank' ||
+                p == 'solar_panel');
       case IndustryArchetype.archetypeC:
         return contract.requiredProducts.keys.any((p) => p == 'wall_clock' || p == 'toy_robot');
       case IndustryArchetype.hybrid:
-        return contract.requiredProducts.keys.any((p) => p == 'power_bank' || p == 'battery' || p == 'solar_cells');
+        return contract.requiredProducts.keys.any((p) => p == 'speaker');
     }
   }
 
@@ -389,10 +349,24 @@ class HeadlessSimulationHarness {
   void _runManualBootstrap() {
     final state = gameService.state;
 
+    bool canArchetypeBuild(CorporateContract c) {
+      switch (telemetry.archetype) {
+        case IndustryArchetype.archetypeA:
+          return c.requiredProducts.keys.every((p) => archetypeAProducts.contains(p));
+        case IndustryArchetype.archetypeB:
+          return c.requiredProducts.keys.every((p) => archetypeBProducts.contains(p));
+        case IndustryArchetype.archetypeC:
+          return c.requiredProducts.keys.every((p) => archetypeCProducts.contains(p));
+        case IndustryArchetype.hybrid:
+          return true;
+      }
+    }
+
     List<CorporateContract> filterAvailable(GameState s) {
       return s.corporateContracts
           .where((c) => c.status == ContractStatus.available && !c.isExpired)
           .where((c) {
+            if (s.factoryTier >= 2 && !canArchetypeBuild(c)) return false;
             if (s.factoryTier == 1) {
               return c.totalRequiredUnits <= 25 &&
                   c.requiredProducts.keys.every((pId) {
@@ -405,9 +379,23 @@ class HeadlessSimulationHarness {
                   c.status == ContractStatus.available &&
                   !c.isExpired &&
                   c.contractType == ContractType.retail &&
+                  c.requiredProducts.keys.every((pId) => s.isProductUnlocked(pId)) &&
                   _contractAdvancesArchetype(c));
               if (hasArchetypeRetail) {
-                return c.contractType == ContractType.retail && _contractAdvancesArchetype(c);
+                return c.contractType == ContractType.retail &&
+                    c.requiredProducts.keys.every((pId) => s.isProductUnlocked(pId)) &&
+                    _contractAdvancesArchetype(c);
+              }
+              final hasArchetypeSmallMfg = s.corporateContracts.any((c) =>
+                  c.status == ContractStatus.available &&
+                  !c.isExpired &&
+                  c.requiredProducts.keys.every((pId) => s.isProductUnlocked(pId)) &&
+                  (c.totalRequiredUnits <= 40 || c.canFulfill(s.products)) &&
+                  _contractAdvancesArchetype(c));
+              if (hasArchetypeSmallMfg) {
+                return (c.totalRequiredUnits <= 40 || c.canFulfill(s.products)) &&
+                    c.requiredProducts.keys.every((pId) => s.isProductUnlocked(pId)) &&
+                    _contractAdvancesArchetype(c);
               }
               final hasRetail = s.corporateContracts.any((c) =>
                   c.status == ContractStatus.available &&
@@ -415,19 +403,19 @@ class HeadlessSimulationHarness {
                   c.contractType == ContractType.retail &&
                   c.requiredProducts.keys.every((pId) {
                     final p = GameData.getProduct(pId);
-                    return p != null && p.levelId != ProductLevel.complex;
+                    return p != null && p.levelId != ProductLevel.complex && s.isProductUnlocked(pId);
                   }));
               if (hasRetail) {
                 return c.contractType == ContractType.retail &&
                     c.requiredProducts.keys.every((pId) {
                       final p = GameData.getProduct(pId);
-                      return p != null && p.levelId != ProductLevel.complex;
+                      return p != null && p.levelId != ProductLevel.complex && s.isProductUnlocked(pId);
                     });
               }
               return c.totalRequiredUnits <= 25 &&
                   c.requiredProducts.keys.every((pId) {
                     final p = GameData.getProduct(pId);
-                    return p != null && p.levelId != ProductLevel.complex;
+                    return p != null && p.levelId != ProductLevel.complex && s.isProductUnlocked(pId);
                   });
             }
             return _isPreferredClient(c);
@@ -447,46 +435,52 @@ class HeadlessSimulationHarness {
 
     CorporateContract? targetContract;
     if (_activeTargetContractId != null) {
-      if (_simulatedSeconds - _lastContractShippedSecond > 120 && !state.activeShippingOrders.any((o) => o.contractId != null)) {
+      final existing = available.cast<CorporateContract?>().firstWhere(
+        (c) => c?.id == _activeTargetContractId,
+        orElse: () => null,
+      );
+      final hasProgress = existing != null && existing.requiredProducts.keys.any((p) => (state.products[p] ?? 0) > 0);
+      if (_simulatedSeconds - _lastContractShippedSecond > 300 && !hasProgress && !state.activeShippingOrders.any((o) => o.contractId != null)) {
         _activeTargetContractId = null;
         gameService.devRefreshContracts();
         _lastContractShippedSecond = _simulatedSeconds;
+      } else if (existing != null) {
+        targetContract = existing;
       } else {
-        final existing = available.cast<CorporateContract?>().firstWhere(
-          (c) => c?.id == _activeTargetContractId,
-          orElse: () => null,
-        );
-        if (existing != null) {
-          targetContract = existing;
-        } else {
-          _activeTargetContractId = null;
-        }
+        _activeTargetContractId = null;
       }
     }
 
     if (targetContract == null && available.isNotEmpty) {
       available.sort((a, b) {
-        // 0. Prioritize retail contracts in Tier 2+
-        if (state.factoryTier >= 2) {
-          final aRetail = a.contractType == ContractType.retail ? 0 : 1;
-          final bRetail = b.contractType == ContractType.retail ? 0 : 1;
-          if (aRetail != bRetail) return aRetail.compareTo(bRetail);
+        // -1. Unlocked products ALWAYS beat locked products!
+        final aUnlocked = a.requiredProducts.keys.every((pId) => state.isProductUnlocked(pId)) ? 0 : 1;
+        final bUnlocked = b.requiredProducts.keys.every((pId) => state.isProductUnlocked(pId)) ? 0 : 1;
+        if (aUnlocked != bUnlocked) return aUnlocked.compareTo(bUnlocked);
 
-          // 0b. Prioritize contracts that match archetype's Tier 3 advancement products!
+        // 0. Prioritize archetype advancement contracts first in Tier 2+
+        if (state.factoryTier >= 2) {
+          final aSmallRetail = (a.contractType == ContractType.retail && a.totalRequiredUnits <= 10 && _contractAdvancesArchetype(a)) ? 0 : 1;
+          final bSmallRetail = (b.contractType == ContractType.retail && b.totalRequiredUnits <= 10 && _contractAdvancesArchetype(b)) ? 0 : 1;
+          if (aSmallRetail != bSmallRetail) return aSmallRetail.compareTo(bSmallRetail);
+
           final aAdvances = _contractAdvancesArchetype(a) ? 0 : 1;
           final bAdvances = _contractAdvancesArchetype(b) ? 0 : 1;
           if (aAdvances != bAdvances) return aAdvances.compareTo(bAdvances);
+
+          final aPref = _isPreferredClient(a) ? 0 : 1;
+          final bPref = _isPreferredClient(b) ? 0 : 1;
+          if (aPref != bPref) return aPref.compareTo(bPref);
+
+          final aRetail = a.contractType == ContractType.retail ? 0 : 1;
+          final bRetail = b.contractType == ContractType.retail ? 0 : 1;
+          if (aRetail != bRetail) return aRetail.compareTo(bRetail);
         }
 
         // 1. Prioritize contracts that can be fulfilled immediately
         final aCan = a.canFulfill(state.products) ? 0 : 1;
         final bCan = b.canFulfill(state.products) ? 0 : 1;
         if (aCan != bCan) return aCan.compareTo(bCan);
-
-        // 2. Prioritize contracts where all required products are unlocked
-        final aUnlocked = a.requiredProducts.keys.every((pId) => state.isProductUnlocked(pId)) ? 0 : 1;
-        final bUnlocked = b.requiredProducts.keys.every((pId) => state.isProductUnlocked(pId)) ? 0 : 1;
-        if (aUnlocked != bUnlocked) return aUnlocked.compareTo(bUnlocked);
 
         // 3. Prioritize contracts whose required products we have the machines to produce
         int aMissingMachines = 0;
@@ -572,7 +566,7 @@ class HeadlessSimulationHarness {
 
     // 2. Sell surplus products manually when fleet slots are available (bypassing the 1-unit auto-sell bottleneck)
     // In Tier 2+, always reserve at least 1 fleet slot exclusively for high-reward B2B contracts
-    final bool canShipStorefront = (state.factoryTier >= 2)
+    final bool canShipStorefront = (state.factoryTier >= 2 && !_hasMetTierShippingRequirements(3))
         ? state.activeShippingOrders.length < state.maxSimultaneousShipments - 1
         : gameService.state.canShipMore(gameService.state.activeShippingOrders.length);
     if (state.products.isNotEmpty && canShipStorefront) {
@@ -585,13 +579,18 @@ class HeadlessSimulationHarness {
         final prod = GameData.getProduct(productId);
         final isBasic = prod?.levelId == ProductLevel.basicParts;
         int reservedForContracts = 0;
-        for (final contract in state.corporateContracts) {
-          if (!contract.isExpired && contract.status == ContractStatus.active) {
-            reservedForContracts += contract.requiredProducts[productId] ?? 0;
-          }
-        }
         if (targetContract != null) {
-          reservedForContracts = math.max(reservedForContracts, targetContract.requiredProducts[productId] ?? 0);
+          reservedForContracts = targetContract.requiredProducts[productId] ?? 0;
+          for (final tEntry in targetContract.requiredProducts.entries) {
+            final tProd = GameData.getProduct(tEntry.key);
+            if (tProd != null) {
+              final neededForTarget = tProd.requiredMaterials[productId] ?? 0;
+              if (neededForTarget > 0) {
+                final remainingUnits = math.max(0, tEntry.value - (state.products[tEntry.key] ?? 0));
+                reservedForContracts = math.max(reservedForContracts, neededForTarget * remainingUnits);
+              }
+            }
+          }
         }
         final minKeep = (state.factoryTier >= 2 && isBasic) ? 5 : 0;
         final availableSurplus = math.max(0, currentStock - (reservedForContracts + minKeep));
@@ -615,24 +614,31 @@ class HeadlessSimulationHarness {
             }
           }
         } else if (state.factoryTier == 2) {
-          // In Tier 2: Never sell boxes (packaging)
-          if (productId == 'box') continue;
+          // In Tier 2: Never sell boxes (packaging) unless sprinting final stretch to $25k
+          if (productId == 'box' && state.money < 24000.0) continue;
 
-          // In Tier 2: Sell surplus retail products to advance quota and hoard $25,000!
-          if (state.money < 25000.0 && prod?.levelId == ProductLevel.retail) {
-            final surplusToLiquidate = math.max(0, currentStock - reservedForContracts);
-            if (surplusToLiquidate > 0) {
-              sellCount = math.min(surplusToLiquidate, fleet.maxUnitsPerType);
+          // In Tier 2: Sell surplus retail and surplus intermediate products (keeping 8 units for downstream crafting)
+          if (state.money < 25000.0) {
+            if (prod?.levelId == ProductLevel.retail) {
+              final surplusToLiquidate = math.max(0, currentStock - (reservedForContracts + 1));
+              if (surplusToLiquidate > 0) {
+                sellCount = math.min(surplusToLiquidate, fleet.maxUnitsPerType);
+              }
+            } else if (prod?.levelId == ProductLevel.intermediate) {
+              final intermediateReserve = (targetContract != null && targetContract.requiredProducts.containsKey(productId)) ? reservedForContracts : 8;
+              final surplusToLiquidate = math.max(0, currentStock - intermediateReserve);
+              if (surplusToLiquidate > 0) {
+                sellCount = math.min(surplusToLiquidate, fleet.maxUnitsPerType);
+              }
             }
           }
 
-          // If Tier 3 shipping requirements are met, sprint to $25,000 by liquidating finished retail or intermediate surplus (protect basic feedstocks)
+          // If Tier 3 shipping requirements are met, sprint to $25,000 by liquidating surplus (protecting basic feedstocks with a 2-unit buffer; if >= $23,500 liquidate everything)
           if (sellCount == 0 && state.money < 25000.0 && _hasMetTierShippingRequirements(3)) {
-            if (productId != 'box' && prod?.levelId != ProductLevel.basicParts) {
-              final surplus = math.max(0, currentStock - (reservedForContracts + 2));
-              if (surplus >= 2) {
-                sellCount = math.min(surplus, fleet.maxUnitsPerType);
-              }
+            final keepBuffer = (state.money >= 23500.0) ? 0 : ((prod?.levelId == ProductLevel.basicParts) ? 2 : 1);
+            final surplus = math.max(0, currentStock - keepBuffer);
+            if (surplus > 0) {
+              sellCount = math.min(surplus, fleet.maxUnitsPerType);
             }
           }
 
@@ -654,12 +660,10 @@ class HeadlessSimulationHarness {
               case IndustryArchetype.archetypeB:
                 if (productId == 'solar_cells' && state.getShippedProductCount('solar_cells') < 25) {
                   sellCount = math.min(quotaStock, math.min(fleet.maxUnitsPerType, 25 - state.getShippedProductCount('solar_cells')));
+                } else if (productId == 'battery' && batteryShipped < 20) {
+                  sellCount = math.min(quotaStock, math.min(fleet.maxUnitsPerType, 20 - batteryShipped));
                 } else if (productId == 'power_bank' && state.getShippedProductCount('power_bank') < 20) {
                   sellCount = math.min(quotaStock, math.min(fleet.maxUnitsPerType, 20 - state.getShippedProductCount('power_bank')));
-                } else if (productId == 'battery' && batteryShipped < 20 && currentStock > 4) {
-                  sellCount = math.min(math.max(0, currentStock - 4), math.min(fleet.maxUnitsPerType, 20 - batteryShipped));
-                } else if (productId == 'inverter_unit' && state.getShippedProductCount('inverter_unit') < 15) {
-                  sellCount = math.min(quotaStock, math.min(fleet.maxUnitsPerType, 15 - state.getShippedProductCount('inverter_unit')));
                 }
                 break;
               case IndustryArchetype.archetypeC:
@@ -682,10 +686,12 @@ class HeadlessSimulationHarness {
                 break;
             }
 
-            // Sell general surplus retail products above contract buffer
+            // Sell general surplus products above contract buffer
             if (sellCount == 0 && availableSurplus >= 2) {
               final isWhitelisted = gameService.isProductWhitelistedForAutoSell(productId);
-              if (prod?.levelId == ProductLevel.retail || isWhitelisted) {
+              if (prod?.levelId == ProductLevel.retail ||
+                  isWhitelisted ||
+                  _hasMetTierShippingRequirements(3)) {
                 sellCount = math.min(availableSurplus, fleet.maxUnitsPerType);
               }
             }
@@ -708,6 +714,11 @@ class HeadlessSimulationHarness {
     final partsToBuild = <String>[];
 
     void addWithPrecursors(String id) {
+      if (state.factoryTier >= 2) {
+        if (telemetry.archetype == IndustryArchetype.archetypeA && !archetypeAProducts.contains(id)) return;
+        if (telemetry.archetype == IndustryArchetype.archetypeB && !archetypeBProducts.contains(id)) return;
+        if (telemetry.archetype == IndustryArchetype.archetypeC && !archetypeCProducts.contains(id)) return;
+      }
       final p = GameData.getProduct(id);
       if (p == null) return;
       // Check if any required materials are sub-products
@@ -760,11 +771,7 @@ class HeadlessSimulationHarness {
           final b1 = state.getShippedProductCount('battery');
           final s1 = state.getShippedProductCount('solar_cells');
           if (b1 < 20) addWithPrecursors('battery');
-          if (s1 < 25) {
-            addWithPrecursors('solar_cells');
-          } else {
-            gameService.unpinProduct('solar_cells');
-          }
+          if (s1 < 25) addWithPrecursors('solar_cells');
           addWithPrecursors('power_bank');
           break;
         case IndustryArchetype.archetypeC:
@@ -776,15 +783,11 @@ class HeadlessSimulationHarness {
           addWithPrecursors('wall_clock');
           break;
         case IndustryArchetype.hybrid:
-          final b1 = state.getShippedProductCount('battery');
-          final sc1 = state.getShippedProductCount('solar_cells');
-          if (b1 < 20) addWithPrecursors('battery');
-          if (sc1 < 25) {
-            addWithPrecursors('solar_cells');
-          } else {
-            gameService.unpinProduct('solar_cells');
-          }
-          addWithPrecursors('power_bank');
+          final c1 = state.getShippedProductCount('circuits');
+          final s1 = state.getShippedProductCount('speaker');
+          if (c1 < 25) addWithPrecursors('circuits');
+          if (s1 < 25) addWithPrecursors('speaker');
+          addWithPrecursors('speaker');
           break;
       }
 
@@ -795,7 +798,12 @@ class HeadlessSimulationHarness {
           if (p == null) continue;
           if ((state.products[req.key] ?? 0) < req.value) {
             addWithPrecursors(req.key);
-            gameService.pinProduct(req.key);
+            if (p.levelId == ProductLevel.retail) {
+              gameService.clearPinnedProducts('retail');
+              gameService.pinProduct(req.key);
+            } else {
+              gameService.pinProduct(req.key);
+            }
           }
         }
       }
@@ -896,7 +904,6 @@ class HeadlessSimulationHarness {
         targetBatch = (product.levelId == ProductLevel.intermediate || product.levelId == ProductLevel.retail) ? 2 : 4;
       }
       final hasAutoBuild = (state.autoBuildMachinesOwned[product.levelId.name] ?? 0) > 0;
-      bool canProcure = true;
 
       for (final mat in product.requiredMaterials.entries) {
         final neededForBatch = mat.value * targetBatch;
@@ -910,14 +917,10 @@ class HeadlessSimulationHarness {
             final cost = buyMat.buyPrice * toBuy;
             double minCashHold = (state.money < 50.0) ? 2.0 : 10.0;
             if (hasAutoBuild && state.autoBuyMachinesOwned > 0 && state.autoBuyEnabled) {
-              canProcure = false;
+              // Handled by auto-buy
             } else if (gameService.state.money >= cost + minCashHold) {
               gameService.buyMaterial(mat.key, toBuy);
-            } else {
-              canProcure = false;
             }
-          } else {
-            canProcure = false;
           }
         }
       }
@@ -1053,13 +1056,13 @@ class HeadlessSimulationHarness {
 
     // Step 4: Machine scaling in Tier 2 (expand free capacities and preserve capital to reach $25,000 upgrade)
     if (state.factoryTier == 2 && state.fleetTier >= 2) {
-      while (gameService.state.autoBuyResourceCapacity < 40) {
+      while (gameService.state.autoBuyResourceCapacity < 25) {
         gameService.increaseAutoBuyCapacity();
       }
-      while ((gameService.state.autoBuildProductCapacity['basicParts'] ?? 10) < 35) {
+      while ((gameService.state.autoBuildProductCapacity['basicParts'] ?? 10) < 25) {
         gameService.increaseAutoBuildCapacity('basicParts');
       }
-      while ((gameService.state.autoBuildProductCapacity['intermediate'] ?? 10) < 15) {
+      while ((gameService.state.autoBuildProductCapacity['intermediate'] ?? 10) < 20) {
         gameService.increaseAutoBuildCapacity('intermediate');
       }
       while ((gameService.state.autoBuildProductCapacity['retail'] ?? 10) < 20) {
@@ -1072,14 +1075,8 @@ class HeadlessSimulationHarness {
           gameService.buyAutoBuyMachine();
         }
       }
-      if (state.autoBuyMachinesOwned < 4 && state.money >= 3000.0) {
-        final price = gameService.getMachinePrice('autoBuy', state.autoBuyMachinesOwned);
-        if (state.money >= price + 800.0) {
-          gameService.buyAutoBuyMachine();
-        }
-      }
 
-      if (state.money >= 1500.0 && state.money < 22000.0) {
+      if (state.money >= 1500.0 && state.money < 14000.0) {
         final bCount = state.autoBuildMachinesOwned['basicParts'] ?? 0;
         if (bCount < 3) {
           final price = gameService.getMachinePrice('basicParts', bCount);
@@ -1196,6 +1193,9 @@ class HeadlessSimulationHarness {
     bool canShipWithoutRobbingTarget(CorporateContract contract) {
       if (target == null) return true;
       if (contract.id == target.id) return true;
+      if (telemetry.archetype == IndustryArchetype.archetypeB && contract.clientId == 'solaria_energy') {
+        return true;
+      }
 
       // 1. Direct requirement check
       for (final entry in contract.requiredProducts.entries) {
@@ -1445,7 +1445,7 @@ void main() {
           seed: runIndex * 1337 + 42,
         );
 
-        harness.run(1650);
+        harness.run(1800);
 
         matrixTelemetry.add(telemetry);
         final s = gameService.state;

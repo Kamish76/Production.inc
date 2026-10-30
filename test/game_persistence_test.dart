@@ -303,5 +303,127 @@ void main() {
         await persistenceService.dispose();
       }
     });
+
+    test('should persist unlocked products across incremental saves (Finding #1)', () async {
+      final persistenceService = GamePersistenceService();
+
+      try {
+        const initial = GameState(
+          money: 500.0,
+          unlockedProducts: {'gear', 'wire'},
+          autoBuildMachinesOwned: {},
+          autoBuildEnabled: {},
+          lastAutoBuildTick: {},
+          autoBuildProductCapacity: {},
+        );
+
+        await persistenceService.saveGameState(initial);
+
+        final loaded = await persistenceService.loadGameState();
+        expect(loaded.unlockedProducts, equals({'gear', 'wire'}));
+
+        // Update with newly unlocked product and do incremental save
+        final updated = loaded.copyWith(
+          unlockedProducts: {'gear', 'wire', 'motor'},
+        );
+
+        persistenceService.markDirty('unlocked_products');
+        await persistenceService.saveGameStateOptimized(updated);
+
+        final reloaded = await persistenceService.loadGameState();
+        expect(reloaded.unlockedProducts, equals({'gear', 'wire', 'motor'}));
+      } finally {
+        await persistenceService.dispose();
+      }
+    });
+
+    test('should persist lifetime cumulative shipped counts and calculate getShippedProductCount (Finding #2)', () async {
+      final persistenceService = GamePersistenceService();
+
+      try {
+        final initial = GameState(
+          money: 1000.0,
+          lifetimeShippedProducts: {'box': 50, 'bottle': 25},
+          shippingHistory: [
+            ShippingHistory(
+              id: 'hist_fallback',
+              items: const [ShippingItem(productId: 'toy_robot', quantity: 15)],
+              completedTime: DateTime.now(),
+              totalRevenue: 100.0,
+            ),
+          ],
+          autoBuildMachinesOwned: {},
+          autoBuildEnabled: {},
+          lastAutoBuildTick: {},
+          autoBuildProductCapacity: {},
+        );
+
+        // Verify getShippedProductCount uses lifetime counts when > 0, and falls back to history
+        expect(initial.getShippedProductCount('box'), equals(50));
+        expect(initial.getShippedProductCount('bottle'), equals(25));
+        expect(initial.getShippedProductCount('toy_robot'), equals(15));
+        expect(initial.getShippedProductCount('unknown_item'), equals(0));
+
+        // Save complete state
+        await persistenceService.saveGameState(initial);
+
+        final loaded = await persistenceService.loadGameState();
+        expect(loaded.lifetimeShippedProducts['box'], equals(50));
+        expect(loaded.lifetimeShippedProducts['bottle'], equals(25));
+
+        // Incrementally update lifetime shipped count
+        final updated = loaded.copyWith(
+          lifetimeShippedProducts: {'box': 60, 'bottle': 30, 'toy_robot': 20},
+        );
+        persistenceService.markDirty('lifetime_shipped');
+        await persistenceService.saveGameStateOptimized(updated);
+
+        final reloaded = await persistenceService.loadGameState();
+        expect(reloaded.lifetimeShippedProducts['box'], equals(60));
+        expect(reloaded.lifetimeShippedProducts['bottle'], equals(30));
+        expect(reloaded.lifetimeShippedProducts['toy_robot'], equals(20));
+
+        // Reset for prestige should preserve lifetime shipped counts
+        await persistenceService.resetRunDataForPrestige(reloaded);
+        final postPrestige = await persistenceService.loadGameState();
+        expect(postPrestige.lifetimeShippedProducts['box'], equals(60));
+      } finally {
+        await persistenceService.dispose();
+      }
+    });
+
+    test('should handle dirty set without race condition clearing concurrent mutations (Finding #4)', () async {
+      final persistenceService = GamePersistenceService();
+
+      try {
+        const state = GameState(
+          money: 250.0,
+          materials: {'copper': 10},
+          autoBuildMachinesOwned: {},
+          autoBuildEnabled: {},
+          lastAutoBuildTick: {},
+          autoBuildProductCapacity: {},
+        );
+        await persistenceService.saveGameState(state);
+
+        persistenceService.markDirty('materials');
+        // Simulate concurrent markDirty happening during/after snapshot
+        final updatedState = state.copyWith(materials: {'copper': 20});
+        await persistenceService.saveGameStateOptimized(updatedState);
+
+        // Now mark another table dirty
+        persistenceService.markDirty('products');
+        // Only products should remain dirty
+        // Save again and verify products saves cleanly
+        final nextState = updatedState.copyWith(products: {'wire': 5});
+        await persistenceService.saveGameStateOptimized(nextState);
+
+        final loaded = await persistenceService.loadGameState();
+        expect(loaded.materials['copper'], equals(20));
+        expect(loaded.products['wire'], equals(5));
+      } finally {
+        await persistenceService.dispose();
+      }
+    });
   });
 }
