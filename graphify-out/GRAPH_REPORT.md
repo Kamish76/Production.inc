@@ -1,4 +1,4 @@
-# Graph Report - Game1  (2026-10-15)
+ # Graph Report - Game1  (2026-10-15)
 
 ## Corpus Check
 - 177 files · ~227,656 words
