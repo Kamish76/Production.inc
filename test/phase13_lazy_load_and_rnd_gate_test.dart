@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:game1/models/game_models.dart' as game;
@@ -6,7 +7,9 @@ import 'package:game1/services/production_game_service.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/widgets/lazy_indexed_stack.dart';
 import 'package:game1/widgets/lazy_tab_loader.dart';
+import 'package:game1/widgets/rnd_lab_beta_gate_view.dart';
 import 'package:game1/screens/control_screen.dart';
+import 'package:game1/screens/main_menu_screen.dart';
 import 'package:game1/screens/shipping_screen.dart';
 
 void main() {
@@ -246,6 +249,42 @@ void main() {
       expect(find.text('BETA ACCESS'), findsOneWidget);
       expect(find.text('Tech Tree'), findsOneWidget);
       expect(find.text('Deconstruction'), findsOneWidget);
+    });
+
+    testWidgets('Copy Discord Invite Link copies canonical MainMenuScreen URL', (tester) async {
+      String? copiedText;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (MethodCall methodCall) async {
+          if (methodCall.method == 'Clipboard.setData') {
+            copiedText = (methodCall.arguments as Map)['text'] as String?;
+          }
+          return null;
+        },
+      );
+      addTearDown(() {
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        );
+      });
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: RnDLabBetaGateView(gameService: gameService),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final copyButton = find.text('Copy Discord Invite Link');
+      await tester.ensureVisible(copyButton);
+      await tester.tap(copyButton);
+      await tester.pumpAndSettle();
+
+      expect(copiedText, MainMenuScreen.discordInviteUrl);
+      expect(copiedText, 'https://discord.gg/7yH3jgMnhf');
     });
   });
 

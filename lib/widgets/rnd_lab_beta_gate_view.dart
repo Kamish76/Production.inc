@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../screens/main_menu_screen.dart';
 import '../services/production_game_service.dart';
 
 /// Futuristic Closed Beta / In-Development Gate for the R&D Lab.
@@ -73,7 +74,7 @@ class _RnDLabBetaGateViewState extends State<RnDLabBetaGateView> {
   }
 
   void _copyDiscordLink() {
-    Clipboard.setData(const ClipboardData(text: 'https://discord.gg/production-inc'));
+    Clipboard.setData(const ClipboardData(text: MainMenuScreen.discordInviteUrl));
     HapticFeedback.lightImpact();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
