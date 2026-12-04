@@ -139,7 +139,7 @@ All automation controls in one place! Redesigned Control Center with:
 ### Where to Report:
 - **In-App**: (if feedback system available)
 - **Email**: [Your Beta Testing Email]
-- **Discord**: [Your Discord Channel]
+- **Discord**: https://discord.gg/7yH3jgMnhf
 - **GitHub**: [Repository Issues Page]
 
 ---
