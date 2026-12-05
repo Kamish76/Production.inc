@@ -86,6 +86,7 @@ class Product {
   final ProductLevel levelId; // What tier/level this product belongs to
   final IndustryBranch industryBranch; // Phase 3: industry branch categorization
   final bool isPrototype; // Phase 5: Prestige Prototype blueprint
+  final bool isProjectPart; // Non-retail Project Assembly part for Macro Phases
 
   const Product({
     required this.id,
@@ -100,6 +101,7 @@ class Product {
     this.shippingScalingFactor = 0.9, // Fixed scaling factor
     this.industryBranch = IndustryBranch.consumerTech,
     this.isPrototype = false,
+    this.isProjectPart = false,
   });
 
   // Calculate total shipping time for a given quantity
@@ -240,6 +242,9 @@ class FactoryTier {
   final int throughputLimit;
   final List<String> perkHighlights;
   final Set<ProductLevel> allowedProductLevels;
+  final int baseContractSlots;
+  final int contractRefillSeconds;
+  final int? phaseGateNumber;
 
   const FactoryTier({
     required this.tierNumber,
@@ -253,6 +258,9 @@ class FactoryTier {
     this.throughputLimit = 5,
     required this.perkHighlights,
     required this.allowedProductLevels,
+    this.baseContractSlots = 0,
+    this.contractRefillSeconds = 180,
+    this.phaseGateNumber,
   });
 }
 
@@ -481,82 +489,127 @@ class LogisticsFleetTier {
   });
 }
 
-// Phase 4: R&D Lab & Technology Tree Models
-enum TechBranch {
-  materialScience,
-  factoryOverclocking,
-  logisticsOptimization,
+// Milestone Upgrade Tree & HUB Progression Models
+enum UpgradeBranch {
+  oemParts,
+  coreFactory,
+  retailBrand,
 }
 
-extension TechBranchExtension on TechBranch {
+extension UpgradeBranchExtension on UpgradeBranch {
   String get displayName {
     switch (this) {
-      case TechBranch.materialScience:
-        return 'Material Science';
-      case TechBranch.factoryOverclocking:
-        return 'Factory Overclocking';
-      case TechBranch.logisticsOptimization:
-        return 'Logistics Optimization';
+      case UpgradeBranch.oemParts:
+        return 'OEM Parts';
+      case UpgradeBranch.coreFactory:
+        return 'Core Factory';
+      case UpgradeBranch.retailBrand:
+        return 'Retail Brand';
+    }
+  }
+
+  String get subtitle {
+    switch (this) {
+      case UpgradeBranch.oemParts:
+        return 'High-Volume Parts & B2B Manufacturing';
+      case UpgradeBranch.coreFactory:
+        return 'Machine Caps, Contracts & Synergy';
+      case UpgradeBranch.retailBrand:
+        return 'Flagship Margins & Express Assembly';
     }
   }
 
   String get emoji {
     switch (this) {
-      case TechBranch.materialScience:
-        return '🧬';
-      case TechBranch.factoryOverclocking:
-        return '⚡';
-      case TechBranch.logisticsOptimization:
-        return '🚀';
+      case UpgradeBranch.oemParts:
+        return '⚙️';
+      case UpgradeBranch.coreFactory:
+        return '🏭';
+      case UpgradeBranch.retailBrand:
+        return '🛍️';
     }
   }
 }
 
-class TechLevelInfo {
-  final int level;
+class HubMilestone {
+  final String id;
+  final int tierNumber;
   final String title;
   final String description;
-  final int rpCost;
-  final int requiredFactoryTier;
-  final double perkValue;
+  final Map<String, int> requiredItems; // productId -> quantity to deliver
+  final double cashCost;
+  final int mpReward;
+  final String unlockSummary;
 
-  const TechLevelInfo({
-    required this.level,
+  const HubMilestone({
+    required this.id,
+    required this.tierNumber,
     required this.title,
     required this.description,
-    required this.rpCost,
-    required this.requiredFactoryTier,
-    required this.perkValue,
+    required this.requiredItems,
+    this.cashCost = 0.0,
+    this.mpReward = 1,
+    required this.unlockSummary,
   });
 }
 
-class TechNode {
+class ProjectPhase {
+  final int phaseNumber;
+  final int targetTierNumber;
+  final String title;
+  final String description;
+  final Map<String, int> requiredProjectParts; // projectPartId -> quantity
+  final double cashCost;
+  final int mpReward;
+
+  const ProjectPhase({
+    required this.phaseNumber,
+    required this.targetTierNumber,
+    required this.title,
+    required this.description,
+    required this.requiredProjectParts,
+    required this.cashCost,
+    this.mpReward = 3,
+  });
+}
+
+class UpgradeNode {
   final String id;
   final String name;
   final String description;
   final String emoji;
-  final TechBranch branch;
-  final List<TechLevelInfo> levels;
+  final UpgradeBranch branch;
+  final int maxLevel;
+  final List<int> mpCostPerLevel;
+  final int requiredTier;
+  final List<String> prerequisiteIds;
+  final List<double> effectValues;
+  final List<String> levelDescriptions;
 
-  const TechNode({
+  const UpgradeNode({
     required this.id,
     required this.name,
     required this.description,
     required this.emoji,
     required this.branch,
-    required this.levels,
+    required this.maxLevel,
+    required this.mpCostPerLevel,
+    this.requiredTier = 1,
+    this.prerequisiteIds = const [],
+    required this.effectValues,
+    this.levelDescriptions = const [],
   });
 
-  int get maxLevel => levels.length;
-
-  TechLevelInfo? getLevelInfo(int level) {
-    if (level <= 0 || level > levels.length) return null;
-    return levels[level - 1];
+  int? getCostForNextLevel(int currentLevel) {
+    if (currentLevel >= maxLevel || currentLevel < 0) return null;
+    if (currentLevel >= mpCostPerLevel.length) return null;
+    return mpCostPerLevel[currentLevel];
   }
 
-  TechLevelInfo? getNextLevelInfo(int currentLevel) {
-    if (currentLevel >= levels.length) return null;
-    return levels[currentLevel];
+  double getEffectAtLevel(int level) {
+    if (level <= 0) return 0.0;
+    final idx = (level - 1).clamp(0, effectValues.length - 1);
+    return effectValues[idx];
   }
 }
 

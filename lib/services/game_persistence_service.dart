@@ -14,7 +14,7 @@ class GamePersistenceService {
     static String _databaseName = 'production_inc_save.db';
   static const String _backupDatabaseName = 'production_inc_backup.db';
   static const int _databaseVersion =
-      18; // Updated for Lifetime Shipped Products
+      19; // Progression Overhaul: Milestones, Project Phases, Upgrade Tree, Industry Mastery
 
   Database? _database;
 
@@ -198,6 +198,10 @@ class GamePersistenceService {
       case 18:
         // Persistent Lifetime Cumulative Shipped Counts
         await _migrateToVersion18(db);
+        break;
+      case 19:
+        // Non-destructive Progression Overhaul
+        await _migrateToVersion19(db);
         break;
       default:
         if (kDebugMode) {
@@ -1051,6 +1055,58 @@ class GamePersistenceService {
     }
   }
 
+  /// Migration to version 19 (Non-destructive Progression Overhaul)
+  Future<void> _migrateToVersion19(Database db) async {
+    if (kDebugMode) {
+      print('Starting migration to version 19 (Milestones, Upgrade Tree, Industry Mastery)');
+    }
+    try {
+      final tableInfo = await db.rawQuery('PRAGMA table_info(game_state)');
+      final existingColumns = tableInfo.map((c) => c['name'] as String).toSet();
+
+      final newColumns = <String, String>{
+        'milestone_points': 'INTEGER NOT NULL DEFAULT 0',
+        'total_milestone_points_earned': 'INTEGER NOT NULL DEFAULT 0',
+        'highest_phase_completed': 'INTEGER NOT NULL DEFAULT 0',
+      };
+
+      for (final entry in newColumns.entries) {
+        if (!existingColumns.contains(entry.key)) {
+          await db.execute(
+            'ALTER TABLE game_state ADD COLUMN ${entry.key} ${entry.value}',
+          );
+        }
+      }
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS completed_milestones (
+          milestone_id TEXT PRIMARY KEY
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS upgrade_levels (
+          upgrade_id TEXT PRIMARY KEY,
+          level INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+
+      await db.execute('''
+        CREATE TABLE IF NOT EXISTS industry_mastery (
+          branch TEXT PRIMARY KEY,
+          xp INTEGER NOT NULL DEFAULT 0,
+          claimed_mp_level INTEGER NOT NULL DEFAULT 0
+        )
+      ''');
+    } catch (e) {
+      if (kDebugMode) print('Migration warning (v19): $e');
+    }
+
+    if (kDebugMode) {
+      print('Migration to version 19 completed');
+    }
+  }
+
   /// Create backup of existing database before major operations
   Future<void> _createDatabaseBackup([Database? db]) async {
     try {
@@ -1338,6 +1394,9 @@ class GamePersistenceService {
         'auto_sell_min_reserve': 'INTEGER NOT NULL DEFAULT 0',
         'factory_tier': 'INTEGER NOT NULL DEFAULT 1',
         'fleet_tier': 'INTEGER NOT NULL DEFAULT 1',
+        'milestone_points': 'INTEGER NOT NULL DEFAULT 0',
+        'total_milestone_points_earned': 'INTEGER NOT NULL DEFAULT 0',
+        'highest_phase_completed': 'INTEGER NOT NULL DEFAULT 0',
         'research_points': 'INTEGER NOT NULL DEFAULT 0',
         'overclock_active': 'INTEGER NOT NULL DEFAULT 0',
         'maintenance_wear': 'REAL NOT NULL DEFAULT 1.0',
@@ -1395,6 +1454,9 @@ class GamePersistenceService {
         auto_sell_min_reserve INTEGER NOT NULL DEFAULT 0,
         factory_tier INTEGER NOT NULL DEFAULT 1,
         fleet_tier INTEGER NOT NULL DEFAULT 1,
+        milestone_points INTEGER NOT NULL DEFAULT 0,
+        total_milestone_points_earned INTEGER NOT NULL DEFAULT 0,
+        highest_phase_completed INTEGER NOT NULL DEFAULT 0,
         research_points INTEGER NOT NULL DEFAULT 0,
         overclock_active INTEGER NOT NULL DEFAULT 0,
         maintenance_wear REAL NOT NULL DEFAULT 1.0,
@@ -1586,11 +1648,31 @@ class GamePersistenceService {
       )
     ''');
 
-    // Researched technologies table (Phase 4)
+    // Researched technologies table (Legacy - kept for v18 migration compatibility)
     await db.execute('''
       CREATE TABLE researched_technologies (
         tech_id TEXT PRIMARY KEY,
         level INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+
+    // Progression Overhaul tables (v19)
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS completed_milestones (
+        milestone_id TEXT PRIMARY KEY
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS upgrade_levels (
+        upgrade_id TEXT PRIMARY KEY,
+        level INTEGER NOT NULL DEFAULT 0
+      )
+    ''');
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS industry_mastery (
+        branch TEXT PRIMARY KEY,
+        xp INTEGER NOT NULL DEFAULT 0,
+        claimed_mp_level INTEGER NOT NULL DEFAULT 0
       )
     ''');
 
@@ -1677,7 +1759,9 @@ class GamePersistenceService {
       await _saveShippingData(txn, state);
       await _saveContracts(txn, state);
       await _saveReputation(txn, state);
-      await _saveTechnologies(txn, state);
+      await _saveCompletedMilestones(txn, state);
+      await _saveUpgradeLevels(txn, state);
+      await _saveIndustryMastery(txn, state);
       await _savePrestigePerks(txn, state);
       await _saveRedeemedCodes(txn, state);
       await _saveAutoSellWhitelist(txn, state);
@@ -1706,9 +1790,9 @@ class GamePersistenceService {
       'auto_sell_min_reserve': state.autoSellMinReserve,
       'factory_tier': state.factoryTier,
       'fleet_tier': state.fleetTier,
-      'research_points': state.researchPoints,
-      'overclock_active': state.overclockActive ? 1 : 0,
-      'maintenance_wear': state.maintenanceWear,
+      'milestone_points': state.milestonePoints,
+      'total_milestone_points_earned': state.totalMilestonePointsEarned,
+      'highest_phase_completed': state.highestPhaseCompleted,
       'prestige_count': state.prestigeCount,
       'golden_shares': state.goldenShares,
       'lifetime_golden_shares': state.lifetimeGoldenShares,
@@ -2009,9 +2093,9 @@ class GamePersistenceService {
     final autoSellMinReserve = (row['auto_sell_min_reserve'] as int?) ?? 0;
     final factoryTier = (row['factory_tier'] as int?) ?? 1;
     final fleetTier = (row['fleet_tier'] as int?) ?? 1;
-    final researchPoints = (row['research_points'] as int?) ?? 0;
-    final overclockActive = ((row['overclock_active'] as int?) ?? 0) == 1;
-    final maintenanceWear = (row['maintenance_wear'] as num?)?.toDouble() ?? 1.0;
+    final milestonePoints = (row['milestone_points'] as int?) ?? 0;
+    final totalMilestonePointsEarned = (row['total_milestone_points_earned'] as int?) ?? 0;
+    final highestPhaseCompleted = (row['highest_phase_completed'] as int?) ?? 0;
     final prestigeCount = (row['prestige_count'] as int?) ?? 0;
     final goldenShares = (row['golden_shares'] as int?) ?? 0;
     final lifetimeGoldenShares = (row['lifetime_golden_shares'] as int?) ?? 0;
@@ -2029,7 +2113,9 @@ class GamePersistenceService {
     final autoBuildData = await _loadAutoBuildData(db);
     final corporateContracts = await _loadContracts(db);
     final clientReputation = await _loadReputation(db);
-    final techLevels = await _loadTechnologies(db);
+    final completedMilestones = await _loadCompletedMilestones(db);
+    final upgradeLevels = await _loadUpgradeLevels(db);
+    final masteryData = await _loadIndustryMastery(db);
     final unlockedPrestigePerks = await _loadPrestigePerks(db);
     final redeemedCodes = await _loadRedeemedCodes(db);
     final autoSellWhitelistedProductIds = await _loadAutoSellWhitelist(db);
@@ -2072,10 +2158,13 @@ class GamePersistenceService {
       fleetTier: fleetTier,
       corporateContracts: corporateContracts,
       clientReputation: clientReputation,
-      researchPoints: researchPoints,
-      techLevels: techLevels,
-      overclockActive: overclockActive,
-      maintenanceWear: maintenanceWear,
+      milestonePoints: milestonePoints,
+      totalMilestonePointsEarned: totalMilestonePointsEarned,
+      completedMilestones: completedMilestones,
+      highestPhaseCompleted: highestPhaseCompleted,
+      upgradeLevels: upgradeLevels,
+      industryMasteryXp: masteryData.xp,
+      claimedMasteryMpLevels: masteryData.claimedMpLevels,
       prestigeCount: prestigeCount,
       goldenShares: goldenShares,
       lifetimeGoldenShares: lifetimeGoldenShares,
@@ -2398,25 +2487,82 @@ class GamePersistenceService {
     return map;
   }
 
-  /// Save researched technologies (Phase 4)
-  Future<void> _saveTechnologies(DatabaseExecutor txn, GameState state) async {
-    await txn.delete('researched_technologies');
-    for (final entry in state.techLevels.entries) {
-      await txn.insert('researched_technologies', {
-        'tech_id': entry.key,
-        'level': entry.value,
+  /// Save completed HUB milestones (v19)
+  Future<void> _saveCompletedMilestones(DatabaseExecutor txn, GameState state) async {
+    await txn.delete('completed_milestones');
+    for (final id in state.completedMilestones) {
+      await txn.insert('completed_milestones', {'milestone_id': id});
+    }
+  }
+
+  /// Load completed HUB milestones (v19)
+  Future<Set<String>> _loadCompletedMilestones(Database db) async {
+    try {
+      final result = await db.query('completed_milestones');
+      return result.map((r) => r['milestone_id'] as String).toSet();
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Save Milestone Upgrade Tree levels (v19)
+  Future<void> _saveUpgradeLevels(DatabaseExecutor txn, GameState state) async {
+    await txn.delete('upgrade_levels');
+    for (final entry in state.upgradeLevels.entries) {
+      if (entry.value > 0) {
+        await txn.insert('upgrade_levels', {
+          'upgrade_id': entry.key,
+          'level': entry.value,
+        });
+      }
+    }
+  }
+
+  /// Load Milestone Upgrade Tree levels (v19)
+  Future<Map<String, int>> _loadUpgradeLevels(Database db) async {
+    try {
+      final result = await db.query('upgrade_levels');
+      return {
+        for (final row in result)
+          row['upgrade_id'] as String: (row['level'] as int?) ?? 0,
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Save Industry Mastery XP & claimed MP milestones (v19)
+  Future<void> _saveIndustryMastery(DatabaseExecutor txn, GameState state) async {
+    await txn.delete('industry_mastery');
+    final branches = <String>{
+      ...state.industryMasteryXp.keys,
+      ...state.claimedMasteryMpLevels.keys,
+    };
+    for (final branch in branches) {
+      await txn.insert('industry_mastery', {
+        'branch': branch,
+        'xp': state.industryMasteryXp[branch] ?? 0,
+        'claimed_mp_level': state.claimedMasteryMpLevels[branch] ?? 0,
       });
     }
   }
 
-  /// Load researched technologies from database (Phase 4)
-  Future<Map<String, int>> _loadTechnologies(Database db) async {
-    final result = await db.query('researched_technologies');
-    final map = <String, int>{};
-    for (final row in result) {
-      map[row['tech_id'] as String] = (row['level'] as int?) ?? 0;
+  /// Load Industry Mastery XP & claimed MP milestones (v19)
+  Future<({Map<String, int> xp, Map<String, int> claimedMpLevels})>
+      _loadIndustryMastery(Database db) async {
+    try {
+      final result = await db.query('industry_mastery');
+      final xp = <String, int>{};
+      final claimed = <String, int>{};
+      for (final row in result) {
+        final branch = row['branch'] as String;
+        xp[branch] = (row['xp'] as int?) ?? 0;
+        claimed[branch] = (row['claimed_mp_level'] as int?) ?? 0;
+      }
+      return (xp: xp, claimedMpLevels: claimed);
+    } catch (_) {
+      return (xp: <String, int>{}, claimedMpLevels: <String, int>{});
     }
-    return map;
   }
 
   /// Save prestige perks (Phase 5)
@@ -2596,6 +2742,9 @@ class GamePersistenceService {
       await txn.delete('corporate_contracts');
       await txn.delete('client_reputation');
       await txn.delete('researched_technologies');
+      await txn.delete('completed_milestones');
+      await txn.delete('upgrade_levels');
+      await txn.delete('industry_mastery');
       await txn.delete('prestige_perks');
       await txn.delete('redeemed_codes');
       await txn.delete('auto_sell_whitelist');
@@ -2643,6 +2792,8 @@ class GamePersistenceService {
       await txn.delete('auto_build_machines');
       await txn.delete('auto_build_throughput');
       await txn.delete('researched_technologies');
+      await txn.delete('completed_milestones');
+      await txn.delete('upgrade_levels');
 
       // Update core game state with reset run values and updated persistent prestige data
       await txn.update(
@@ -2659,9 +2810,9 @@ class GamePersistenceService {
           'auto_ship_manufacturing': 0,
           'factory_tier': 1,
           'fleet_tier': 1,
-          'research_points': 0,
-          'overclock_active': 0,
-          'maintenance_wear': 1.0,
+          'milestone_points': state.milestonePoints,
+          'total_milestone_points_earned': state.totalMilestonePointsEarned,
+          'highest_phase_completed': state.highestPhaseCompleted,
           'prestige_count': state.prestigeCount,
           'golden_shares': state.goldenShares,
           'lifetime_golden_shares': state.lifetimeGoldenShares,
@@ -2783,8 +2934,16 @@ class GamePersistenceService {
         await _saveReputation(txn, state);
       }
 
-      if (dirty.contains('technologies')) {
-        await _saveTechnologies(txn, state);
+      if (dirty.contains('completed_milestones')) {
+        await _saveCompletedMilestones(txn, state);
+      }
+
+      if (dirty.contains('upgrade_levels')) {
+        await _saveUpgradeLevels(txn, state);
+      }
+
+      if (dirty.contains('industry_mastery')) {
+        await _saveIndustryMastery(txn, state);
       }
 
       if (dirty.contains('prestige')) {
@@ -2847,7 +3006,9 @@ class GamePersistenceService {
       await _saveAutomationDataOptimized(txn, state); // v1.5.0 - Save automation data
       await _saveContracts(txn, state);
       await _saveReputation(txn, state);
-      await _saveTechnologies(txn, state);
+      await _saveCompletedMilestones(txn, state);
+      await _saveUpgradeLevels(txn, state);
+      await _saveIndustryMastery(txn, state);
       await _savePrestigePerks(txn, state);
       await _saveRedeemedCodes(txn, state);
       await _saveAutoSellWhitelist(txn, state);

@@ -264,7 +264,9 @@ class AutoBuyConstants {
     'plastic', // Plastic ($2)
     'basic_metals', // Basic Metals ($3)
     'glass', // Glass ($5)
-    'advanced_metals', // Advanced Metals ($8) - most expensive last
+    'advanced_metals', // Advanced Metals ($8)
+    'lithium', // Lithium ($14) - Tier 3
+    'carbon_composite', // Carbon Composite ($24) - Tier 4
   ];
 }
 
@@ -324,6 +326,21 @@ class AutoBuildConstants {
     ],
     'complex': [
       'camera_module', // 50 seconds
+      'actuator_assembly', // 32 seconds
+      'smart_grid_module', // 34 seconds
+      'sensor_suite', // 36 seconds
+      'power_core', // 40 seconds
+      'neural_chip', // 48 seconds
+      'carbon_chassis', // 44 seconds
+      'quantum_core', // 32 seconds (Tier 5)
+      // Non-retail Project Assembly Parts (built in priority order when unlocked)
+      'modular_frame',
+      'power_harness',
+      'control_unit',
+      'thermal_cell',
+      'autonomous_core',
+      'fusion_array',
+      'orbital_relay',
     ],
     'retail': [
       'speaker', // 25 seconds
@@ -331,12 +348,13 @@ class AutoBuildConstants {
       'power_bank', // 35 seconds
       'solar_panel', // 45 seconds
       'toy_robot', // 54 seconds
-      'orbital_satellite', // 55 seconds (Prestige prototype)
+      'orbital_satellite', // 55 seconds (Tier 5)
       'camera', // 60 seconds
       'cleaning_drone', // 65 seconds
       'home_powerwall', // 80 seconds
       'smartphone', // 90 seconds
       'robotic_arm', // 110 seconds
+      'autonomous_delivery_bot', // 125 seconds (Tier 4 Robotics flagship)
       'wind_turbine_generator', // 140 seconds
     ],
   };
@@ -383,46 +401,39 @@ class AppColors {
 }
 
 // ==================================================
-// RESEARCH & TECHNOLOGY CONSTANTS (PHASE 4)
+// INDUSTRY MASTERY CONSTANTS (Normalized PTE XP)
 // ==================================================
 
-/// Configuration for R&D Lab and Technology Tree progression
-class ResearchConstants {
-  /// Duplication chance indexed by Material Science tech level (0, 1, 2, 3)
-  static const List<double> materialScienceDuplicationChances = [
-    0.0,
-    0.05, // Level 1: 5% chance
-    0.10, // Level 2: 10% chance
-    0.15, // Level 3: 15% chance
+/// Configuration for normalized Industry Mastery XP across all 3 branches
+class IndustryMasteryConstants {
+  /// XP earned per 60 seconds of equivalent production chain time
+  static const double xpPerMinuteOfChainTime = 12.0;
+
+  /// Fixed Mastery XP bonus awarded on completing a B2B contract for a client's branch
+  static const int contractCompletionXp = 50;
+
+  /// Cumulative XP thresholds for Industry Mastery Levels 1..10
+  static const List<int> levelThresholds = [
+    100,    // Lv 1
+    300,    // Lv 2 (+1 MP)
+    650,    // Lv 3
+    1150,   // Lv 4
+    1850,   // Lv 5 (+1 MP)
+    2800,   // Lv 6
+    4000,   // Lv 7
+    5600,   // Lv 8 (+1 MP)
+    7600,   // Lv 9
+    10000,  // Lv 10 (+1 MP)
   ];
 
-  /// Speed multiplier indexed by Factory Overclocking tech level (0, 1, 2, 3)
-  static const List<double> factoryOverclockSpeedMultipliers = [
-    1.0,
-    1.15, // Level 1: +15% speed
-    1.25, // Level 2: +25% speed (unlocks Overclock switch)
-    1.40, // Level 3: +40% speed
-  ];
+  /// Mastery levels that grant +1 Milestone Point upon reaching
+  static const List<int> mpAwardLevels = [2, 5, 8, 10];
 
-  /// Shipping speed multiplier indexed by Logistics Optimization tech level (0, 1, 2, 3)
-  static const List<double> logisticsSpeedMultipliers = [
-    1.0,
-    1.15, // Level 1: +15% speed
-    1.30, // Level 2: +30% speed
-    1.40, // Level 3: +40% speed
-  ];
+  /// B2B contract cash bonus per Industry Mastery level (+8% per level, max +80%)
+  static const double b2bBonusPerLevel = 0.08;
 
-  /// Extra speed multiplier applied to active B2B corporate contracts at Level 2+
-  static const double logisticsContractSpeedBonus = 1.25;
-
-  /// Maintenance diagnostic checkup fee in cash to restore wear to 100%
-  static const double maintenanceCheckupFee = 50.0;
-
-  /// Wear decay per manual build operation when overclock is engaged
-  static const double wearPerManualBuild = 0.01;
-
-  /// Wear decay per auto-build tick when overclock is engaged
-  static const double wearPerAutoBuildTick = 0.02;
+  /// Raw material discount per Industry Mastery level (+1.5% per level, max +15%)
+  static const double materialDiscountPerLevel = 0.015;
 }
 
 // ==================================================
@@ -464,6 +475,43 @@ class B2BContractConstants {
   static const int level2Threshold = 500;  // Preferred Vendor (~50 contracts)
   static const int level3Threshold = 2000; // Strategic Alliance (~200 contracts)
   static const int level4Threshold = 5000; // Executive Partner (~500 contracts)
+
+  /// Shortened refill cooldown when player manually dismisses an available contract
+  static const int dismissRefillSeconds = 30;
+
+  /// Base B2B contract slots per Factory Tier (T1=0, T2=1, T3=3, T4=5, T5=6)
+  static int getBaseSlotsForTier(int factoryTier) {
+    switch (factoryTier) {
+      case 1:
+        return 0;
+      case 2:
+        return 1;
+      case 3:
+        return 3;
+      case 4:
+        return 5;
+      case 5:
+      default:
+        return factoryTier >= 5 ? 6 : 0;
+    }
+  }
+
+  /// Base contract refill cooldown in seconds per Factory Tier
+  static int getBaseRefillSecondsForTier(int factoryTier) {
+    switch (factoryTier) {
+      case 1:
+        return 0;
+      case 2:
+        return 180;
+      case 3:
+        return 120;
+      case 4:
+        return 60;
+      case 5:
+      default:
+        return factoryTier >= 5 ? 30 : 0;
+    }
+  }
 }
 
 // ==================================================
