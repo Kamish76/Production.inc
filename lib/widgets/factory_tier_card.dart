@@ -17,6 +17,8 @@ class FactoryTierCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final currentTier = gameService.currentFactoryTier;
     final nextTier = gameService.nextFactoryTier;
+    final state = gameService.state;
+    final activePhase = GameData.getProjectPhase(state.highestPhaseCompleted + 1);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -26,15 +28,22 @@ class FactoryTierCard extends StatelessWidget {
 
         const SizedBox(height: 16),
 
-        // 2. Next Tier Upgrade / Max Tier Banner
-        if (nextTier != null)
+        // 2. HUB Milestones Checklist for Current Tier
+        _buildHubMilestonesCard(context, currentTier),
+
+        const SizedBox(height: 16),
+
+        // 3. Macro Project Assembly Dock (Tier 2+) or Tier 1->2 Upgrade Card
+        if (currentTier.tierNumber == 1 && nextTier != null)
           _buildNextTierUpgradeCard(context, nextTier)
+        else if (activePhase != null)
+          _buildProjectAssemblyDockCard(context, activePhase)
         else
           _buildMaxTierBanner(context, currentTier),
 
         const SizedBox(height: 16),
 
-        // 3. Factory Progression Roadmap
+        // 4. Factory Progression Roadmap
         _buildRoadmapCard(context, currentTier),
       ],
     );
@@ -156,16 +165,271 @@ class FactoryTierCard extends StatelessWidget {
             children: [
               _buildPerkPill(
                 icon: Icons.inventory_2_outlined,
-                label: 'Auto-Buy Cap: ${currentTier.autoBuyCapacityLimit}u',
+                label: 'Auto-Buy Cap: ${gameService.state.effectiveAutoBuyCapacityLimit}u',
               ),
               _buildPerkPill(
                 icon: Icons.speed,
-                label: 'Throughput Cap: Lv.${currentTier.throughputLimit}',
+                label: 'Throughput Cap: Lv.${gameService.state.effectiveThroughputLimit}',
+              ),
+              _buildPerkPill(
+                icon: Icons.assignment_outlined,
+                label: 'B2B Slots: ${gameService.state.maxContractSlots}',
               ),
               ...currentTier.perkHighlights.map(
                 (p) => _buildPerkPill(icon: Icons.check_circle_outline, label: p),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Selectable HUB Milestones inside the current Factory Tier (+1 MP each)
+  Widget _buildHubMilestonesCard(BuildContext context, FactoryTier currentTier) {
+    final milestones = GameData.getMilestonesForTier(currentTier.tierNumber);
+    final state = gameService.state;
+    final completedCount =
+        milestones.where((m) => state.isMilestoneCompleted(m.id)).length;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.35)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.flag_rounded, color: Colors.purpleAccent, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Tier ${currentTier.tierNumber} HUB Milestones ($completedCount/${milestones.length})',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.purpleAccent.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.5)),
+                ),
+                child: Text(
+                  '${state.milestonePoints} MP',
+                  style: const TextStyle(
+                    color: Colors.purpleAccent,
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          for (final m in milestones) ...[
+            _buildMilestoneRow(context, m),
+            const SizedBox(height: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMilestoneRow(BuildContext context, HubMilestone m) {
+    final state = gameService.state;
+    final isDone = state.isMilestoneCompleted(m.id);
+    final hasCash = state.money >= m.cashCost;
+    final hasItems = m.requiredItems.entries.every(
+      (e) => state.getProductCount(e.key) >= e.value,
+    );
+    final canDeliver = !isDone && hasCash && hasItems;
+
+    final reqSummary = m.requiredItems.entries.map((e) {
+      final prod = GameData.getProduct(e.key);
+      final owned = state.getProductCount(e.key);
+      return '${prod?.emoji ?? "📦"} ${prod?.name ?? e.key}: $owned/${e.value}';
+    }).join('  •  ');
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: isDone
+            ? Colors.green.withValues(alpha: 0.10)
+            : Colors.black.withValues(alpha: 0.25),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isDone
+              ? Colors.greenAccent.withValues(alpha: 0.4)
+              : Colors.white.withValues(alpha: 0.1),
+        ),
+      ),
+      child: Row(
+        children: [
+          Icon(
+            isDone ? Icons.check_circle : Icons.radio_button_unchecked,
+            color: isDone ? Colors.greenAccent : Colors.grey[500],
+            size: 20,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${m.title} (+${m.mpReward} MP)',
+                  style: TextStyle(
+                    color: isDone ? Colors.greenAccent : Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  reqSummary + (m.cashCost > 0 ? '  •  \$${m.cashCost.toStringAsFixed(0)}' : ''),
+                  style: TextStyle(color: Colors.grey[400], fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (!isDone)
+            ElevatedButton(
+              onPressed: canDeliver ? () => gameService.completeHubMilestone(m.id) : null,
+              style: ElevatedButton.styleFrom(
+                backgroundColor: Colors.purpleAccent.withValues(alpha: 0.2),
+                foregroundColor: Colors.purpleAccent,
+                disabledBackgroundColor: Colors.white.withValues(alpha: 0.05),
+                disabledForegroundColor: Colors.grey[600],
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                minimumSize: Size.zero,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              ),
+              child: const Text('Deliver', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Pinned Project Assembly Dock for Macro Phases 1-4
+  Widget _buildProjectAssemblyDockCard(BuildContext context, ProjectPhase phase) {
+    final state = gameService.state;
+    final hasCash = state.money >= phase.cashCost;
+    final hasParts = phase.requiredProjectParts.entries.every(
+      (e) => state.getProductCount(e.key) >= e.value,
+    );
+    final canLaunch = hasCash && hasParts && state.factoryTier >= phase.phaseNumber + 1;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF0F2942).withValues(alpha: 0.95),
+            const Color(0xFF16213E).withValues(alpha: 0.95),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: canLaunch
+              ? Colors.greenAccent.withValues(alpha: 0.7)
+              : Colors.cyanAccent.withValues(alpha: 0.35),
+          width: canLaunch ? 2 : 1,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Text('🚀', style: TextStyle(fontSize: 22)),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  phase.title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '+${phase.mpReward} MP',
+                  style: const TextStyle(
+                    color: Colors.amberAccent,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            phase.description,
+            style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12),
+          ),
+          const SizedBox(height: 12),
+          _buildRequirementRow(
+            icon: Icons.attach_money,
+            title: 'Phase Funding',
+            currentText: '\$${state.money.toStringAsFixed(0)}',
+            targetText: '\$${phase.cashCost.toStringAsFixed(0)}',
+            progress: (state.money / phase.cashCost).clamp(0.0, 1.0),
+            isMet: hasCash,
+          ),
+          ...phase.requiredProjectParts.entries.map((req) {
+            final product = GameData.getProduct(req.key);
+            final owned = state.getProductCount(req.key);
+            return Padding(
+              padding: const EdgeInsets.only(top: 8.0),
+              child: _buildRequirementRow(
+                icon: Icons.precision_manufacturing_outlined,
+                title: '${product?.emoji ?? "🏗️"} ${product?.name ?? req.key}',
+                currentText: '$owned',
+                targetText: '${req.value}',
+                progress: (owned / req.value).clamp(0.0, 1.0),
+                isMet: owned >= req.value,
+              ),
+            );
+          }),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: canLaunch
+                  ? () => gameService.completeProjectPhase(phase.phaseNumber)
+                  : null,
+              icon: Icon(canLaunch ? Icons.rocket_launch : Icons.lock_outline, size: 18),
+              label: Text(
+                canLaunch
+                    ? 'Launch ${phase.title}'
+                    : 'Build Project Parts in Build Tab',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: canLaunch ? Colors.green[600] : Colors.grey[800],
+                foregroundColor: canLaunch ? Colors.white : Colors.white38,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
           ),
         ],
       ),

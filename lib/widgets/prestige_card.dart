@@ -310,7 +310,7 @@ class PrestigeCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           const Text(
-            'Liquidate and take Production.INC public on Wall Street once Net Worth reaches \$1,000,000. Earn Golden Shares based on total corporate valuation and shipped goods.',
+            'Liquidate and take Production.INC public on Wall Street after completing Project Phase 2 or reaching \$1,000,000 Net Worth. Earn Golden Shares based on valuation, shipped goods, and completed Phases.',
             style: TextStyle(
               fontSize: 12,
               color: Colors.white70,
@@ -363,7 +363,7 @@ class PrestigeCard extends StatelessWidget {
           Row(
             children: [
               const Text(
-                'Goal: \$1,000,000.00',
+                'Goal: Phase 2 or \$1,000,000',
                 style: TextStyle(fontSize: 11, color: Colors.white54),
               ),
               const Spacer(),
@@ -1051,7 +1051,7 @@ class PrestigeCard extends StatelessWidget {
             const Text(
               '• All Golden Shares (cumulative +10% build speed)\n'
               '• All purchased Venture Perks & Prototypes\n'
-              '• All client reputation standings\n'
+              '• All client reputation & Industry Mastery XP\n'
               '• All-time career statistics',
               style: TextStyle(fontSize: 12, color: Colors.white60, height: 1.3),
             ),

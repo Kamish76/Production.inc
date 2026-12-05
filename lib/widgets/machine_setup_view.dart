@@ -648,8 +648,8 @@ class _MachineSetupViewState extends State<MachineSetupView> {
   Widget _buildWhitelistMatrixSection(ProductionGameService gameService) {
     final whitelistedIds = gameService.state.autoSellWhitelistedProductIds;
 
-    // Filter products
-    List<Product> products = GameData.products;
+    // Filter products (exclude non-retail Project Assembly parts)
+    List<Product> products = GameData.products.where((p) => !p.isProjectPart).toList();
     if (_selectedTierFilter != null) {
       products = products.where((p) => p.levelId == _selectedTierFilter).toList();
     }
