@@ -237,10 +237,10 @@ class HeadlessSimulationHarness {
       telemetry.detectedBugs.add(msg);
       expect(state.netWorth.isFinite, isTrue, reason: msg);
     }
-    if (state.researchPoints < 0 || state.researchPoints.isNaN || state.researchPoints.isInfinite) {
-      final msg = 'Math Probe Failure at t=$_simulatedSeconds: Invalid research points: ${state.researchPoints}';
+    if (state.milestonePoints < 0) {
+      final msg = 'Math Probe Failure at t=$_simulatedSeconds: Invalid milestone points: ${state.milestonePoints}';
       telemetry.detectedBugs.add(msg);
-      expect(state.researchPoints.isFinite, isTrue, reason: msg);
+      expect(state.milestonePoints >= 0, isTrue, reason: msg);
     }
   }
 
@@ -1262,37 +1262,14 @@ class HeadlessSimulationHarness {
     final state = gameService.state;
 
     // Deconstruct spare inventory for RP ONLY in Tier 3+ if liquid cash > $5000 and plenty of stock (> 30 units)
-    if (state.factoryTier >= 3 && state.money > 5000.0) {
-      for (final entry in state.products.entries) {
-        if (entry.value > 30) {
-          final deconstructCount = math.min(5, entry.value - 30);
-          gameService.deconstructProduct(entry.key, deconstructCount);
+    for (final node in GameData.upgradeNodes) {
+      if (state.milestonePoints <= 0) break;
+      final curLvl = state.getUpgradeLevel(node.id);
+      if (curLvl < node.maxLevel) {
+        final cost = node.getCostForNextLevel(curLvl);
+        if (cost != null && state.milestonePoints >= cost && state.factoryTier >= node.requiredTier) {
+          gameService.purchaseUpgrade(node.id);
         }
-      }
-    }
-
-    final techIds = ['material_science', 'factory_overclocking', 'logistics_optimization'];
-    for (final techId in techIds) {
-      final tech = GameData.getTechnology(techId);
-      if (tech != null) {
-        final curLvl = state.getTechLevel(techId);
-        if (curLvl < tech.maxLevel) {
-          final nextInfo = tech.levels[curLvl];
-          if (state.researchPoints >= nextInfo.rpCost &&
-              state.factoryTier >= nextInfo.requiredFactoryTier) {
-            gameService.researchTechnology(techId);
-          }
-        }
-      }
-    }
-
-    // Toggle overclocking if unlocked and maintenance is healthy
-    if (state.getTechLevel('factory_overclocking') >= 2) {
-      if (!state.overclockActive && state.maintenanceWear > 0.4) {
-        gameService.toggleOverclock(true);
-      } else if (state.overclockActive && state.maintenanceWear < 0.2) {
-        gameService.toggleOverclock(false); // turn off for maintenance
-        gameService.performMaintenanceCheckup();
       }
     }
   }

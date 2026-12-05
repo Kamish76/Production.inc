@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:game1/models/game_models.dart' as game;
@@ -7,9 +6,7 @@ import 'package:game1/services/production_game_service.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/widgets/lazy_indexed_stack.dart';
 import 'package:game1/widgets/lazy_tab_loader.dart';
-import 'package:game1/widgets/rnd_lab_beta_gate_view.dart';
 import 'package:game1/screens/control_screen.dart';
-import 'package:game1/screens/main_menu_screen.dart';
 import 'package:game1/screens/shipping_screen.dart';
 
 void main() {
@@ -152,40 +149,14 @@ void main() {
       gameService.dispose();
     });
 
-    test('isRnDLabUnlocked is false by default', () {
-      expect(gameService.isRnDLabUnlocked, isFalse);
-      expect(gameService.isRnDLabBetaUnlocked, isFalse);
-    });
-
-    test('redeeming RNDBETA2026 unlocks R&D lab persistently', () {
-      final result = gameService.redeemCode('RNDBETA2026');
-      expect(result.status, RedeemCodeResult.rewardClaimed);
-      expect(result.message, contains('R&D Lab Beta Access Unlocked'));
-      expect(gameService.isRnDLabUnlocked, isTrue);
-      expect(gameService.isRnDLabBetaUnlocked, isTrue);
-      expect(gameService.state.redeemedCodes.contains('RNDBETA2026'), isTrue);
-
-      // Subsequent attempt returns alreadyRedeemed
-      final repeatResult = gameService.redeemCode('RNDBETA2026');
-      expect(repeatResult.status, RedeemCodeResult.alreadyRedeemed);
-    });
-
-    test('redeeming 888888 dev code unlocks developer session but keeps R&D lab locked', () {
+    test('redeeming 888888 dev code unlocks developer session', () {
       final result = gameService.redeemCode('888888');
       expect(result.status, RedeemCodeResult.devUnlocked);
       expect(gameService.isDeveloperModeUnlocked, isTrue);
-      expect(gameService.isRnDLabUnlocked, isFalse);
-    });
-
-    test('relockRnDLab re-locks R&D lab and removes beta code', () {
-      gameService.redeemCode('RNDBETA2026');
-      expect(gameService.isRnDLabUnlocked, isTrue);
-      gameService.relockRnDLab();
-      expect(gameService.isRnDLabUnlocked, isFalse);
     });
   });
 
-  group('ControlScreen R&D Gate UI Tests', () {
+  group('ControlScreen Upgrades Tab UI Tests', () {
     late String testDbName;
     late ProductionGameService gameService;
 
@@ -201,7 +172,7 @@ void main() {
       gameService.dispose();
     });
 
-    testWidgets('shows RnDLabBetaGateView when locked', (tester) async {
+    testWidgets('shows Milestone Upgrade Tree directly on Upgrades tab', (tester) async {
       await tester.pumpWidget(
         ChangeNotifierProvider<ProductionGameService>.value(
           value: gameService,
@@ -212,79 +183,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Tap R&D Lab section
-      await tester.tap(find.text('R&D Lab'));
+      await tester.tap(find.text('Upgrades'));
       await tester.pumpAndSettle();
 
-      // Should show the Closed Beta teaser gate
-      expect(find.text('R&D Facility In Development'), findsOneWidget);
-      expect(find.text('EXPERIMENTAL PROTOCOL // CLOSED BETA'), findsOneWidget);
-      expect(find.text('Unlock'), findsOneWidget);
-    });
-
-    testWidgets('unlocks R&D Lab with in-place redeem input', (tester) async {
-      await tester.pumpWidget(
-        ChangeNotifierProvider<ProductionGameService>.value(
-          value: gameService,
-          child: const MaterialApp(
-            home: Scaffold(body: ControlScreen()),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      // Switch to R&D Lab
-      await tester.tap(find.text('R&D Lab'));
-      await tester.pumpAndSettle();
-
-      // Enter RNDBETA2026
-      await tester.enterText(find.byType(TextField), 'RNDBETA2026');
-      await tester.ensureVisible(find.text('Unlock'));
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Unlock'));
-      await tester.pumpAndSettle();
-
-      // Now R&D lab is unlocked and shows Tech Tree and BETA ACCESS badge
-      expect(gameService.isRnDLabUnlocked, isTrue);
-      expect(find.text('BETA ACCESS'), findsOneWidget);
-      expect(find.text('Tech Tree'), findsOneWidget);
-      expect(find.text('Deconstruction'), findsOneWidget);
-    });
-
-    testWidgets('Copy Discord Invite Link copies canonical MainMenuScreen URL', (tester) async {
-      String? copiedText;
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (MethodCall methodCall) async {
-          if (methodCall.method == 'Clipboard.setData') {
-            copiedText = (methodCall.arguments as Map)['text'] as String?;
-          }
-          return null;
-        },
-      );
-      addTearDown(() {
-        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-          SystemChannels.platform,
-          null,
-        );
-      });
-
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: RnDLabBetaGateView(gameService: gameService),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      final copyButton = find.text('Copy Discord Invite Link');
-      await tester.ensureVisible(copyButton);
-      await tester.tap(copyButton);
-      await tester.pumpAndSettle();
-
-      expect(copiedText, MainMenuScreen.discordInviteUrl);
-      expect(copiedText, 'https://discord.gg/7yH3jgMnhf');
+      expect(find.text('Milestone Upgrade Tree'), findsOneWidget);
+      expect(find.text('0 MP'), findsOneWidget);
     });
   });
 

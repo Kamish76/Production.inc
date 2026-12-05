@@ -13,8 +13,8 @@ void main() {
       gameService = ProductionGameService(testMode: true);
     });
 
-    test('All 4 Factory Tiers are defined with valid configs', () {
-      expect(GameData.factoryTiers.length, 4);
+    test('All 5 Factory Tiers are defined with valid configs', () {
+      expect(GameData.factoryTiers.length, 5);
 
       final tier1 = GameData.getFactoryTier(1);
       expect(tier1.name, 'Garage Workshop');
@@ -43,10 +43,18 @@ void main() {
       expect(tier4.autoBuyCapacityLimit, 250);
       expect(tier4.machineLimit, 40);
       expect(tier4.throughputLimit, 20);
-      expect(tier4.upgradeCost, 150000.0);
+      expect(tier4.upgradeCost, 250000.0);
+
+      final tier5 = GameData.getFactoryTier(5);
+      expect(tier5.name, 'Orbital & Quantum Foundry');
+      expect(tier5.autoBuyCapacityLimit, 500);
+      expect(tier5.machineLimit, 60);
+      expect(tier5.throughputLimit, 30);
+      expect(tier5.upgradeCost, 2500000.0);
 
       expect(GameData.getNextFactoryTier(1)?.tierNumber, 2);
-      expect(GameData.getNextFactoryTier(4), isNull);
+      expect(GameData.getNextFactoryTier(4)?.tierNumber, 5);
+      expect(GameData.getNextFactoryTier(5), isNull);
     });
 
     test('Shipping history calculation accurately computes shipped counts', () {

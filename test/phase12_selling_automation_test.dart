@@ -86,7 +86,7 @@ void main() {
         gameService.setAllProductsAutoSellWhitelist(true);
         expect(
           gameService.state.autoSellWhitelistedProductIds.length,
-          GameData.products.length,
+          GameData.products.where((p) => !p.isProjectPart).length,
         );
 
         // Bulk: Clear all products
@@ -727,7 +727,7 @@ void main() {
             ),
           ),
         );
-        final totalProducts = GameData.products.length;
+        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
 
         // Footer is shown indicating 15 of total products
         expect(find.text('Showing 15 of $totalProducts products'), findsOneWidget);
@@ -742,7 +742,7 @@ void main() {
       });
 
       testWidgets('Selected products move to top and can be easily unselected', (tester) async {
-        final totalProducts = GameData.products.length;
+        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
         tester.view.physicalSize = const Size(800, 3000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -788,7 +788,7 @@ void main() {
       });
 
       testWidgets('Scrolling near bottom auto-loads the next batch of items', (tester) async {
-        final totalProducts = GameData.products.length;
+        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
         tester.view.physicalSize = const Size(800, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);

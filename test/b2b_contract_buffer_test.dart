@@ -7,10 +7,11 @@ void main() {
   group('B2B Contract Buffer, Shipping Isolation, and Orphan Recovery', () {
     late ProductionGameService gameService;
 
-    setUp(() {
+    setUp(() async {
       final testDbName = 'test_b2b_buffer_${DateTime.now().microsecondsSinceEpoch}.db';
       GamePersistenceService.initializeDatabaseFactory(testDatabaseName: testDbName);
       gameService = ProductionGameService(testMode: true);
+      await gameService.setFactoryTierForDev(3);
       gameService.devRefreshContracts();
     });
 
@@ -18,7 +19,7 @@ void main() {
       gameService.dispose();
     });
 
-    test('Initial state generates 3 available contracts for Tier 1 factory', () {
+    test('Initial state generates 3 available contracts for Tier 3 factory', () {
       final availableContracts = gameService.state.corporateContracts
           .where((c) => c.status == ContractStatus.available)
           .toList();
@@ -54,10 +55,10 @@ void main() {
       expect(shippingContracts.length, 1);
       expect(shippingContracts.first.id, contractToShip.id);
       expect(gameService.pendingContractRefillCount, 1);
-      expect(gameService.nextContractRefillSeconds, inInclusiveRange(1, 3));
+      expect(gameService.nextContractRefillSeconds, inInclusiveRange(1, 120));
     });
 
-    test('Refill buffer waits 3 seconds before generating the 3rd available contract', () {
+    test('Refill buffer waits 120 seconds before generating the 3rd available contract', () {
       final available = gameService.state.corporateContracts
           .where((c) => c.status == ContractStatus.available)
           .toList();
@@ -71,14 +72,14 @@ void main() {
       expect(gameService.state.corporateContracts.where((c) => c.status == ContractStatus.available).length, 2);
       expect(gameService.pendingContractRefillCount, 1);
 
-      // Fast forward 1 second: should still NOT be refilled
-      gameService.fastForwardScheduledContractRefills(const Duration(seconds: 1));
+      // Fast forward 60 seconds: should still NOT be refilled
+      gameService.fastForwardScheduledContractRefills(const Duration(seconds: 60));
       gameService.processContractsTickForTest();
       expect(gameService.state.corporateContracts.where((c) => c.status == ContractStatus.available).length, 2);
       expect(gameService.pendingContractRefillCount, 1);
 
-      // Fast forward 2 more seconds (total 3 seconds): now it should trigger refill
-      gameService.fastForwardScheduledContractRefills(const Duration(seconds: 2));
+      // Fast forward 60 more seconds (total 120 seconds): now it should trigger refill
+      gameService.fastForwardScheduledContractRefills(const Duration(seconds: 60));
       gameService.processContractsTickForTest();
 
       final refilledAvailable = gameService.state.corporateContracts
