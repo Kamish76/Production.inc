@@ -21,25 +21,40 @@ class QuantitySelectorButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final Color backgroundColor = isSelected
+        ? (canAfford ? const Color(0xFF16A34A) : const Color(0xFF3A2429))
+        : (canAfford ? const Color(0xFF1B332A) : const Color(0xFF1E2436));
+    final Color foregroundColor =
+        canAfford ? Colors.white : const Color(0xFF94A3B8);
+    final BorderSide borderSide = isSelected
+        ? BorderSide(
+            color: canAfford
+                ? const Color(0xFF4ADE80)
+                : const Color(0xFFF87171),
+            width: 1.8,
+          )
+        : BorderSide(
+            color: canAfford
+                ? const Color(0xFF22C55E).withValues(alpha: 0.45)
+                : Colors.white.withValues(alpha: 0.1),
+            width: 1,
+          );
+
     return SizedBox(
-      height: 36,
+      height: 40,
       child: ElevatedButton(
         onPressed: onPressed,
         style: ElevatedButton.styleFrom(
-          backgroundColor: isSelected
-              ? (canAfford ? Colors.green[600] : Colors.orange[600])
-              : (canAfford ? Colors.grey[700] : Colors.red[800]),
-          foregroundColor: Colors.white,
+          backgroundColor: backgroundColor,
+          foregroundColor: foregroundColor,
           minimumSize: Size.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(6),
-            side: isSelected
-                ? BorderSide(color: Colors.blue[300]!, width: 2)
-                : BorderSide.none,
+            borderRadius: BorderRadius.circular(8),
+            side: borderSide,
           ),
-          elevation: isSelected ? 4 : 2,
+          elevation: isSelected && canAfford ? 3 : 0,
         ),
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -50,15 +65,20 @@ class QuantitySelectorButton extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                  fontSize: 11,
+                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
                 ),
                 textAlign: TextAlign.center,
               ),
               if (cost > 0) ...[
                 Text(
                   '\$${cost.toStringAsFixed(2)}',
-                  style: const TextStyle(fontSize: 8),
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: canAfford
+                        ? Colors.white.withValues(alpha: 0.88)
+                        : const Color(0xFF94A3B8),
+                  ),
                   textAlign: TextAlign.center,
                 ),
               ],

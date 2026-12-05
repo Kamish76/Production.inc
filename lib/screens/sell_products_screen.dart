@@ -21,7 +21,9 @@ import '../widgets/game_icon.dart';
 import '../models/game_data.dart';
 
 class SellProductsScreen extends StatefulWidget {
-  const SellProductsScreen({super.key});
+  final ValueChanged<int>? onSwitchTab;
+
+  const SellProductsScreen({super.key, this.onSwitchTab});
 
   @override
   State<SellProductsScreen> createState() => _SellProductsScreenState();
@@ -95,9 +97,20 @@ class _SellProductsScreenState extends State<SellProductsScreen>
     return Container(
       height: 42,
       margin: const EdgeInsets.only(left: 16, top: 4, bottom: 4),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
+      child: ShaderMask(
+        shaderCallback: (Rect bounds) {
+          return const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.88, 1.0],
+          ).createShader(bounds);
+        },
+        blendMode: BlendMode.dstIn,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(right: 20),
+          children: [
           _buildFilterChip(
             label: 'All Branches',
             emoji: '🌐',
@@ -132,6 +145,7 @@ class _SellProductsScreenState extends State<SellProductsScreen>
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -210,6 +224,7 @@ class _SellProductsScreenState extends State<SellProductsScreen>
                   icon: Icons.attach_money,
                   title: 'Sales Hub',
                   iconColor: Colors.purple[400]!,
+                  showSettingsButton: true,
                   actions: [
                     InkWell(
                       onTap: () => _openAutomationSetup(context),
@@ -369,11 +384,17 @@ class _SellProductsScreenState extends State<SellProductsScreen>
             gameService.state.products.values.every(
               (count) => count == 0,
             ))
-          const Expanded(
+          Expanded(
             child: MessageDisplay.empty(
               icon: Icons.inventory_2_outlined,
               title: 'No Products to Sell',
               subtitle: 'Build some products first to sell them here!',
+              actionLabel: widget.onSwitchTab != null
+                  ? 'Go to Build Products'
+                  : null,
+              onAction: widget.onSwitchTab != null
+                  ? () => widget.onSwitchTab!(1)
+                  : null,
             ),
           )
         else

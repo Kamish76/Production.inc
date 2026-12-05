@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 import '../services/production_game_service.dart';
+import '../utils/responsive_utils.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/financial_status_display.dart';
 import '../widgets/item_card.dart';
@@ -29,6 +30,7 @@ class BuyMaterialsScreen extends StatelessWidget {
                   icon: Icons.shopping_cart,
                   title: 'Buy Materials',
                   iconColor: Colors.green[400]!,
+                  showSettingsButton: true,
                 ),
                 // Money display
                 FinancialStatusDisplay(
@@ -40,23 +42,56 @@ class BuyMaterialsScreen extends StatelessWidget {
                 if (gameService.state.autoBuyMachinesOwned > 0)
                   const _AutoBuyStatusWidget(),
 
-                // Materials list with single-column layout for better readability
+                // Materials list: single-column on phones, 2-column grid on tablet+
                 Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(8),
-                    itemCount: gameService.allMaterials.length,
-                    itemBuilder: (context, index) {
-                      final material = gameService.allMaterials[index];
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: 6),
-                        child: ItemCard(
-                          item: material,
-                          gameService: gameService,
-                          mode: ItemCardMode.buy,
+                  child: ResponsiveUtils.isCompact(context)
+                      ? ListView.builder(
+                          padding: const EdgeInsets.all(8),
+                          itemCount: gameService.allMaterials.length,
+                          itemBuilder: (context, index) {
+                            final material = gameService.allMaterials[index];
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: ItemCard(
+                                item: material,
+                                gameService: gameService,
+                                mode: ItemCardMode.buy,
+                              ),
+                            );
+                          },
+                        )
+                      : LayoutBuilder(
+                          builder: (context, constraints) {
+                            const double gap = 12;
+                            final double maxGridWidth =
+                                constraints.maxWidth.clamp(0, 960).toDouble();
+                            final double cardWidth = (maxGridWidth - 32 - gap) / 2;
+                            return SingleChildScrollView(
+                              padding: const EdgeInsets.all(16),
+                              child: Center(
+                                child: ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 928),
+                                  child: Wrap(
+                                    spacing: gap,
+                                    runSpacing: gap,
+                                    children: gameService.allMaterials
+                                        .map(
+                                          (material) => SizedBox(
+                                            width: cardWidth,
+                                            child: ItemCard(
+                                              item: material,
+                                              gameService: gameService,
+                                              mode: ItemCardMode.buy,
+                                            ),
+                                          ),
+                                        )
+                                        .toList(),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
                 ),
               ],
             ),

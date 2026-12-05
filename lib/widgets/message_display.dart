@@ -18,6 +18,8 @@ class MessageDisplay extends StatelessWidget {
   final Color? subtitleColor;
   final double? iconSize;
   final String? extraText;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   const MessageDisplay.empty({
     super.key,
@@ -28,11 +30,15 @@ class MessageDisplay extends StatelessWidget {
     this.titleColor,
     this.subtitleColor,
     this.iconSize,
+    this.actionLabel,
+    this.onAction,
   }) : mode = MessageDisplayMode.empty,
        extraText = null;
 
   const MessageDisplay.welcome({
     super.key,
+    this.actionLabel,
+    this.onAction,
   }) : mode = MessageDisplayMode.welcome,
        icon = Icons.lightbulb_outline,
        title = 'Welcome to Production.Inc!',
@@ -57,6 +63,7 @@ class MessageDisplay extends StatelessWidget {
     return Center(
       child: SingleChildScrollView(
         physics: const ClampingScrollPhysics(),
+        padding: const EdgeInsets.symmetric(horizontal: 24),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -73,6 +80,7 @@ class MessageDisplay extends StatelessWidget {
                 fontWeight: FontWeight.bold,
                 color: titleColor ?? Colors.white,
               ),
+              textAlign: TextAlign.center,
             ),
             const SizedBox(height: 10),
             Text(
@@ -80,9 +88,34 @@ class MessageDisplay extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 16,
-                color: subtitleColor ?? Colors.grey[400],
+                color: subtitleColor ?? const Color(0xFFA8B3C7),
               ),
             ),
+            if (actionLabel != null && onAction != null) ...[
+              const SizedBox(height: 20),
+              ElevatedButton.icon(
+                onPressed: onAction,
+                icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                label: Text(
+                  actionLabel!,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF2563EB),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 12,
+                  ),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
           ],
         ),
       ),
@@ -143,6 +176,31 @@ class MessageDisplay extends StatelessWidget {
                 fontStyle: FontStyle.italic,
               ),
               textAlign: TextAlign.center,
+            ),
+          ],
+          if (actionLabel != null && onAction != null) ...[
+            const SizedBox(height: 14),
+            ElevatedButton.icon(
+              onPressed: onAction,
+              icon: const Icon(Icons.shopping_cart_outlined, size: 18),
+              label: Text(
+                actionLabel!,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF16A34A),
+                foregroundColor: Colors.white,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 18,
+                  vertical: 10,
+                ),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
             ),
           ],
         ],

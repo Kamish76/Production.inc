@@ -257,8 +257,10 @@ class FleetUpgradeCard extends StatelessWidget {
                   ),
                   ElevatedButton(
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: canUpgrade ? Colors.orange[600] : Colors.grey[800],
+                      backgroundColor: canUpgrade ? Colors.orange[600] : const Color(0xFF232B3E),
                       foregroundColor: Colors.white,
+                      disabledBackgroundColor: const Color(0xFF232B3E),
+                      disabledForegroundColor: const Color(0xFFA8B3C7),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(10),
                       ),

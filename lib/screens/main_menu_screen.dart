@@ -67,97 +67,115 @@ class MainMenuScreen extends StatelessWidget {
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0),
-            child: Column(
-              children: [
-                // Top spacer
-                const Spacer(flex: 2),
-                
-                // Game Title
-                const Text(
-                  'Production.INC',
-                  style: TextStyle(
-                    fontSize: 48,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    shadows: [
-                      Shadow(
-                        blurRadius: 10.0,
-                        color: Colors.blue,
-                        offset: Offset(2.0, 2.0),
-                      ),
-                    ],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  'Buy • Build • Sell • Automate!',
-                  style: TextStyle(
-                    fontSize: 18,
-                    color: Colors.grey[300],
-                    fontStyle: FontStyle.italic,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                
-                // Middle spacer
-                const Spacer(flex: 2),
-                
-                // Menu buttons
-                SizedBox(
-                  width: double.infinity,
-                  child: Column(
-                    children: [
-                      // Main game entry point
-                      _buildMenuButton(
-                        context,
-                        'Start Game',
-                        Icons.play_arrow,
-                        () => context.go('/game'),
-                        Colors.orange[600]!,
-                      ),
-                      const SizedBox(height: 16),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24.0),
+                child: Column(
+                  children: [
+                    // Top spacer
+                    const Spacer(flex: 2),
 
-                      // Join Discord Community (Phase A: 100% Offline Preserved)
-                      _buildMenuButton(
-                        context,
-                        'Join Discord Community',
-                        Icons.forum,
-                        () => launchDiscordIntent(context: context),
-                        const Color(0xFF5865F2),
+                    // Version pill
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
                       ),
-                      const SizedBox(height: 16),
-                      
-                      // Additional menu options
-                      _buildMenuButton(
-                        context,
-                        'Instructions',
-                        Icons.help_outline,
-                        () {
-                          _showInstructionsDialog(context);
-                        },
-                        Colors.blue[600]!,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF1E293B),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: Colors.amber.withValues(alpha: 0.4),
+                        ),
                       ),
-                      const SizedBox(height: 16),
-                      
-                      _buildMenuButton(
-                        context,
-                        'About',
-                        Icons.info_outline,
-                        () {
-                          _showAboutDialog(context);
-                        },
-                        Colors.grey[600]!,
+                      child: const Text(
+                        'INDUSTRIAL EDITION • v2.0',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 1.2,
+                          color: Color(0xFFFBBF24),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Game Title
+                    const Text(
+                      'Production.INC',
+                      style: TextStyle(
+                        fontSize: 44,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -0.8,
+                        color: Colors.white,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    const Text(
+                      'Buy • Build • Sell • Automate',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Color(0xFFCBD5E1),
+                        letterSpacing: 0.4,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+
+                    // Middle spacer
+                    const Spacer(flex: 2),
+
+                    // Menu buttons
+                    SizedBox(
+                      width: double.infinity,
+                      child: Column(
+                        children: [
+                          // Primary CTA
+                          _buildPrimaryButton(
+                            context,
+                            'Start Game',
+                            Icons.play_arrow_rounded,
+                            () => context.go('/game'),
+                          ),
+                          const SizedBox(height: 14),
+
+                          // Secondary actions (quieter, cohesive hierarchy)
+                          _buildSecondaryButton(
+                            context,
+                            'Join Discord Community',
+                            Icons.forum_outlined,
+                            () => launchDiscordIntent(context: context),
+                            accentColor: const Color(0xFF818CF8),
+                          ),
+                          const SizedBox(height: 12),
+
+                          _buildSecondaryButton(
+                            context,
+                            'Instructions',
+                            Icons.help_outline,
+                            () => _showInstructionsDialog(context),
+                            accentColor: const Color(0xFF60A5FA),
+                          ),
+                          const SizedBox(height: 12),
+
+                          _buildSecondaryButton(
+                            context,
+                            'About',
+                            Icons.info_outline,
+                            () => _showAboutDialog(context),
+                            accentColor: const Color(0xFF94A3B8),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Bottom spacer
+                    const Spacer(flex: 3),
+                  ],
                 ),
-                
-                // Bottom spacer
-                const Spacer(flex: 3),
-              ],
+              ),
             ),
           ),
         ),
@@ -165,31 +183,65 @@ class MainMenuScreen extends StatelessWidget {
     );
   }
 
-  Widget _buildMenuButton(
+  Widget _buildPrimaryButton(
     BuildContext context,
     String text,
     IconData icon,
     VoidCallback onPressed,
-    Color color,
   ) {
     return SizedBox(
       width: double.infinity,
-      height: 60,
+      height: 58,
       child: ElevatedButton.icon(
         onPressed: onPressed,
-        icon: Icon(icon, size: 24),
+        icon: Icon(icon, size: 26),
         label: Text(
           text,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         style: ElevatedButton.styleFrom(
-          backgroundColor: color,
+          backgroundColor: const Color(0xFFEA580C),
           foregroundColor: Colors.white,
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(30),
+            borderRadius: BorderRadius.circular(16),
           ),
-          elevation: 8,
-          shadowColor: color.withValues(alpha: 0.4),
+          elevation: 6,
+          shadowColor: Colors.black.withValues(alpha: 0.45),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSecondaryButton(
+    BuildContext context,
+    String text,
+    IconData icon,
+    VoidCallback onPressed, {
+    required Color accentColor,
+  }) {
+    return SizedBox(
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon, size: 20, color: accentColor),
+        label: Text(
+          text,
+          style: const TextStyle(
+            fontSize: 16,
+            fontWeight: FontWeight.w600,
+            color: Colors.white,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: const Color(0xFF1A2236),
+          side: BorderSide(
+            color: accentColor.withValues(alpha: 0.4),
+            width: 1.2,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
     );
@@ -242,11 +294,11 @@ class MainMenuScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           content: const Text(
-            'Production.INC v1.0\n\n'
+            'Production.INC v2.0.0\n\n'
             'A business simulation game where you build and manage your production empire.\n\n'
             'Developed with Flutter\n\n'
-            '© 2025 Production.INC Game Studio',
-            style: TextStyle(color: Colors.grey, fontSize: 14),
+            '© 2026 Production.INC Game Studio',
+            style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 14),
           ),
           actions: [
             TextButton(

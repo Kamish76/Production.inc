@@ -1,15 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/production_game_service.dart';
+import '../utils/responsive_utils.dart';
+import '../widgets/screen_header.dart';
 import '../widgets/factory_tier_card.dart';
 import '../widgets/tech_tree_card.dart';
 import '../widgets/deconstruction_bay_card.dart';
 import '../widgets/prestige_card.dart';
 import '../widgets/machine_card.dart';
-import '../widgets/game_icon.dart';
 import '../widgets/lazy_indexed_stack.dart';
 import '../widgets/rnd_lab_beta_gate_view.dart';
-import 'settings_screen.dart';
 
 class ControlScreen extends StatefulWidget {
   const ControlScreen({super.key});
@@ -42,79 +42,64 @@ class _ControlScreenState extends State<ControlScreen> {
         child: SafeArea(
           child: Column(
             children: [
-              // Screen title and section switcher
-              Container(
-                padding: const EdgeInsets.all(20),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Icon(Icons.tune, color: Colors.cyan[400], size: 28),
-                        const SizedBox(width: 12),
-                        const Expanded(
-                          child: Text(
-                            'Control Center',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontWeight: FontWeight.bold,
-                              color: Colors.white,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ],
+              // Screen title with persistent cash pill + settings gear
+              ScreenHeader(
+                icon: Icons.tune,
+                title: 'Control Center',
+                iconColor: Colors.cyan[400]!,
+                showCashPill: true,
+                showSettingsButton: true,
+              ),
+              // Section switcher
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: Colors.cyan.withValues(alpha: 0.3),
                     ),
-                    const SizedBox(height: 16),
-                    // Section switcher
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: Colors.cyan.withValues(alpha: 0.3),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _buildSectionButton(
+                          icon: Icons.precision_manufacturing,
+                          label: 'Machines',
+                          isSelected: _selectedSection == 0,
+                          onTap: () => setState(() => _selectedSection = 0),
                         ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: _buildSectionButton(
-                              icon: Icons.precision_manufacturing,
-                              label: 'Machines',
-                              isSelected: _selectedSection == 0,
-                              onTap: () => setState(() => _selectedSection = 0),
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildSectionButton(
-                              icon: Icons.layers,
-                              label: 'Tiers',
-                              isSelected: _selectedSection == 1,
-                              onTap: () => setState(() => _selectedSection = 1),
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildSectionButton(
-                              icon: Icons.science,
-                              label: 'R&D Lab',
-                              isSelected: _selectedSection == 2,
-                              showBetaBadge: !isRnDUnlocked,
-                              onTap: () => setState(() => _selectedSection = 2),
-                            ),
-                          ),
-                          Expanded(
-                            child: _buildSectionButton(
-                              icon: Icons.auto_awesome,
-                              label: 'Prestige',
-                              isSelected: _selectedSection == 3,
-                              activeColor: const Color(0xFFFFB300),
-                              showBadge: canIPO,
-                              onTap: () => setState(() => _selectedSection = 3),
-                            ),
-                          ),
-                        ],
+                      Expanded(
+                        child: _buildSectionButton(
+                          icon: Icons.layers,
+                          label: 'Tiers',
+                          isSelected: _selectedSection == 1,
+                          onTap: () => setState(() => _selectedSection = 1),
+                        ),
                       ),
-                    ),
-                  ],
+                      Expanded(
+                        child: _buildSectionButton(
+                          icon: Icons.science,
+                          label: 'R&D Lab',
+                          isSelected: _selectedSection == 2,
+                          showBetaBadge: !isRnDUnlocked,
+                          onTap: () => setState(() => _selectedSection = 2),
+                        ),
+                      ),
+                      Expanded(
+                        child: _buildSectionButton(
+                          icon: Icons.auto_awesome,
+                          label: 'Prestige',
+                          isSelected: _selectedSection == 3,
+                          activeColor: const Color(0xFFFFB300),
+                          showBadge: canIPO,
+                          onTap: () => setState(() => _selectedSection = 3),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
               // Content area (Lazy loaded)
@@ -232,17 +217,7 @@ class _ControlScreenState extends State<ControlScreen> {
     return SingleChildScrollView(
       key: const ValueKey('machines'),
       padding: const EdgeInsets.all(20),
-      child: Column(
-        children: [
-          // Machine Controls Section
-          _buildMachineControlsSection(context, gameService),
-
-          const SizedBox(height: 20),
-
-          // Settings Access Section
-          _buildSettingsAccessSection(context),
-        ],
-      ),
+      child: _buildMachineControlsSection(context, gameService),
     );
   }
 
@@ -508,78 +483,6 @@ class _ControlScreenState extends State<ControlScreen> {
     );
   }
 
-  /// Navigate to full settings screen
-  void _openSettings(BuildContext context) {
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (context) => const SettingsScreen()));
-  }
-
-  /// Settings Access Section
-  Widget _buildSettingsAccessSection(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.cyan.withValues(alpha: 0.3)),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              GameIcon.forUi(
-                id: 'ui_settings',
-                fallbackEmoji: '⚙️',
-                size: 24,
-              ),
-              const SizedBox(width: 12),
-              const Text(
-                'Settings',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
-              ),
-            ],
-          ),
-          const Divider(color: Colors.white24),
-          const SizedBox(height: 16),
-
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () => _openSettings(context),
-              icon: const GameIcon(
-                itemId: 'ui_settings',
-                fallbackEmoji: '⚙️',
-                size: 20,
-              ),
-              label: const Text('Open Settings'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.cyan[600],
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 12),
-              ),
-            ),
-          ),
-
-          const SizedBox(height: 8),
-
-          Text(
-            'Access game settings, tutorials, and information',
-            style: TextStyle(
-              color: Colors.white.withValues(alpha: 0.6),
-              fontSize: 12,
-            ),
-            textAlign: TextAlign.center,
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Machine Controls Section
   Widget _buildMachineControlsSection(
     BuildContext context,
@@ -635,17 +538,18 @@ class _ControlScreenState extends State<ControlScreen> {
           ),
         ),
 
-        // 1. Auto-Buy Procurement Fleet Card
-        MachineCard.autoBuy(
-          context: context,
-          gameService: gameService,
-        ),
-
-        const SizedBox(height: 14),
-
-        // 2. Auto-Sell Dispatchers Card (Phase 9B: Auto-Sell Dispatchers)
-        AutoSellMachineCard(
-          gameService: gameService,
+        // 1. Core Automation Fleet (1-col on phone, 2-col on tablet+)
+        _buildResponsiveCardGroup(
+          context,
+          cards: [
+            MachineCard.autoBuy(
+              context: context,
+              gameService: gameService,
+            ),
+            AutoSellMachineCard(
+              gameService: gameService,
+            ),
+          ],
         ),
 
         const SizedBox(height: 16),
@@ -672,56 +576,81 @@ class _ControlScreenState extends State<ControlScreen> {
           ),
         ),
 
-        // 2. Auto-Build: Basic Parts Card
-        MachineCard.autoBuild(
-          context: context,
-          gameService: gameService,
-          tier: 'basicParts',
-          tierName: 'Basic Parts',
-          accentColor: Colors.cyanAccent,
-          icon: Icons.precision_manufacturing,
-          subtitle: 'Automates basic components (Boxes, Gears, Coils)',
-        ),
-
-        const SizedBox(height: 14),
-
-        // 3. Auto-Build: Intermediate Card
-        MachineCard.autoBuild(
-          context: context,
-          gameService: gameService,
-          tier: 'intermediate',
-          tierName: 'Intermediate',
-          accentColor: Colors.amberAccent,
-          icon: Icons.handyman,
-          subtitle: 'Automates sub-assemblies (Frames, Engines, Circuits)',
-        ),
-
-        const SizedBox(height: 14),
-
-        // 4. Auto-Build: Complex Card
-        MachineCard.autoBuild(
-          context: context,
-          gameService: gameService,
-          tier: 'complex',
-          tierName: 'Complex',
-          accentColor: Colors.purpleAccent,
-          icon: Icons.memory,
-          subtitle: 'Automates advanced sub-assemblies (Camera Modules, Quantum Cores)',
-        ),
-
-        const SizedBox(height: 14),
-
-        // 5. Auto-Build: Retail Goods Card
-        MachineCard.autoBuild(
-          context: context,
-          gameService: gameService,
-          tier: 'retail',
-          tierName: 'Retail',
-          accentColor: Colors.tealAccent,
-          icon: Icons.storefront,
-          subtitle: 'Automates finished end products (Speakers, Cameras, Powerwalls)',
+        // 2. Auto-Build Assembly Tier Cards (1-col on phone, 2-col on tablet+)
+        _buildResponsiveCardGroup(
+          context,
+          cards: [
+            MachineCard.autoBuild(
+              context: context,
+              gameService: gameService,
+              tier: 'basicParts',
+              tierName: 'Basic Parts',
+              accentColor: Colors.cyanAccent,
+              icon: Icons.precision_manufacturing,
+              subtitle: 'Automates basic components (Boxes, Gears, Coils)',
+            ),
+            MachineCard.autoBuild(
+              context: context,
+              gameService: gameService,
+              tier: 'intermediate',
+              tierName: 'Intermediate',
+              accentColor: Colors.amberAccent,
+              icon: Icons.handyman,
+              subtitle: 'Automates sub-assemblies (Frames, Engines, Circuits)',
+            ),
+            MachineCard.autoBuild(
+              context: context,
+              gameService: gameService,
+              tier: 'complex',
+              tierName: 'Complex',
+              accentColor: Colors.purpleAccent,
+              icon: Icons.memory,
+              subtitle: 'Automates advanced sub-assemblies (Camera Modules, Quantum Cores)',
+            ),
+            MachineCard.autoBuild(
+              context: context,
+              gameService: gameService,
+              tier: 'retail',
+              tierName: 'Retail',
+              accentColor: Colors.tealAccent,
+              icon: Icons.storefront,
+              subtitle: 'Automates finished end products (Speakers, Cameras, Powerwalls)',
+            ),
+          ],
         ),
       ],
+    );
+  }
+
+  /// Lays out machine cards in a single column on phones and a 2-column grid on tablets.
+  Widget _buildResponsiveCardGroup(
+    BuildContext context, {
+    required List<Widget> cards,
+  }) {
+    if (ResponsiveUtils.isCompact(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (int i = 0; i < cards.length; i++) ...[
+            cards[i],
+            if (i < cards.length - 1) const SizedBox(height: 14),
+          ],
+        ],
+      );
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const double gap = 14;
+        final double itemWidth = (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: cards
+              .map((card) => SizedBox(width: itemWidth, child: card))
+              .toList(),
+        );
+      },
     );
   }
 }

@@ -50,7 +50,7 @@ class AutoSellStatusCard extends StatelessWidget {
             actionBadgeText = 'Couriers Busy';
             break;
           case AutoSellActionType.idleDisabled:
-            statusColor = Colors.white38;
+            statusColor = const Color(0xFFA8B3C7);
             actionIcon = Icons.pause_circle_outline;
             actionBadgeText = 'Paused';
             break;
@@ -147,7 +147,7 @@ class AutoSellStatusCard extends StatelessWidget {
                                 style: TextStyle(
                                   color: machinesOwned > 0
                                       ? Colors.purple[200]
-                                      : Colors.white38,
+                                      : const Color(0xFFA8B3C7),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                 ),
