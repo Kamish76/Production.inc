@@ -88,6 +88,18 @@ class ProductUnlockService {
     return isValid;
   }
 
+  /// Checks whether a raw material is unlocked at the current Factory Tier
+  static bool isMaterialUnlocked(String materialId, GameState gameState) {
+    switch (materialId) {
+      case 'lithium':
+        return gameState.factoryTier >= 3;
+      case 'carbon_composite':
+        return gameState.factoryTier >= 4;
+      default:
+        return true;
+    }
+  }
+
   /// Evaluates unlock conditions for a specific product (with caching)
   ///
   /// This is the main entry point for checking if a product should be visible
@@ -127,13 +139,6 @@ class ProductUnlockService {
       throw Exception('Product not found: $productId');
     }
 
-    // Phase 5: Prototype products require Prototype Blueprints prestige perk
-    if (product.isPrototype &&
-        !gameState.hasPrestigePerk(PrestigeConstants.perkPrototypeBlueprints)) {
-      _unlockCache[productId] = false;
-      return false;
-    }
-
     // Honor previously unlocked products even if current requirements are not met
     if (gameState.unlockedProducts.contains(productId)) {
       _unlockCache[productId] = true;
@@ -147,26 +152,57 @@ class ProductUnlockService {
       return false;
     }
 
-    // Tier 4 Flagship product gating
+    // Project Assembly Parts unlock cleanly as soon as their Phase's Factory Tier is reached
+    if (product.isProjectPart) {
+      final int requiredTier;
+      if (productId == 'modular_frame' || productId == 'power_harness') {
+        requiredTier = 2;
+      } else if (productId == 'control_unit' || productId == 'thermal_cell') {
+        requiredTier = 3;
+      } else if (productId == 'autonomous_core' || productId == 'fusion_array') {
+        requiredTier = 4;
+      } else {
+        requiredTier = 5; // orbital_relay
+      }
+      final unlocked = gameState.factoryTier >= requiredTier;
+      _unlockCache[productId] = unlocked;
+      return unlocked;
+    }
+
+    // Tier 5 Quantum & Orbital Flagships
+    if ((productId == 'quantum_processor' ||
+            productId == 'quantum_core' ||
+            productId == 'orbital_satellite') &&
+        gameState.factoryTier < 5) {
+      _unlockCache[productId] = false;
+      return false;
+    }
+
+    // Tier 4 Flagship & Cleanroom gating
     if ((productId == 'smartphone' ||
             productId == 'wind_turbine_generator' ||
-            productId == 'orbital_satellite') &&
+            productId == 'autonomous_delivery_bot' ||
+            productId == 'neural_chip' ||
+            productId == 'carbon_chassis') &&
         gameState.factoryTier < 4) {
       _unlockCache[productId] = false;
       return false;
     }
 
-    // Tier 3 Advanced retail gating
-    if ((productId == 'robotic_arm' || productId == 'home_powerwall') &&
+    // Tier 3 Complex & Advanced Retail gating
+    if ((productId == 'robotic_arm' ||
+            productId == 'home_powerwall' ||
+            productId == 'cleaning_drone' ||
+            productId == 'solar_panel' ||
+            productId == 'camera' ||
+            productId == 'camera_module' ||
+            productId == 'actuator_assembly' ||
+            productId == 'smart_grid_module' ||
+            productId == 'sensor_suite' ||
+            productId == 'power_core') &&
         gameState.factoryTier < 3) {
       _unlockCache[productId] = false;
       return false;
-    }
-
-    // Prototype products are directly unlocked by owning the Prototype Blueprints perk (subject to tier checks above)
-    if (product.isPrototype) {
-      _unlockCache[productId] = true;
-      return true;
     }
 
     // Calculate unlock condition based on product tier
