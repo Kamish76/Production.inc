@@ -45,22 +45,37 @@ class FinancialStatusDisplay extends StatelessWidget {
   }
 
   Widget _buildMoneyOnlyDisplay(BuildContext context) {
+    final accent = backgroundColor ?? const Color(0xFF22C55E);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.green[800],
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Text(
-        '${label ?? 'Money'}: \$${gameService.state.money.toStringAsFixed(2)}',
-        style: const TextStyle(
-          fontSize: 24,
-          fontWeight: FontWeight.bold,
-          color: Colors.white,
+        color: const Color(0xFF172234),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.45),
+          width: 1.2,
         ),
-        textAlign: TextAlign.center,
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(
+            Icons.account_balance_wallet_outlined,
+            color: accent,
+            size: 22,
+          ),
+          const SizedBox(width: 10),
+          Text(
+            '${label ?? 'Money'}: \$${gameService.state.money.toStringAsFixed(2)}',
+            style: const TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+              color: Colors.white,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -69,20 +84,25 @@ class FinancialStatusDisplay extends StatelessWidget {
     final totalProducts = gameService.state.products.values.fold(0, (sum, count) => sum + count);
     final portfolioValue = _calculatePortfolioValue();
 
+    final accent = backgroundColor ?? const Color(0xFFA855F7);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.purple[800],
-        borderRadius: BorderRadius.circular(12),
+        color: const Color(0xFF1C1C32),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: accent.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
       ),
       child: Column(
         children: [
           Text(
             'Money: \$${gameService.state.money.toStringAsFixed(2)}',
             style: const TextStyle(
-              fontSize: 24,
+              fontSize: 22,
               fontWeight: FontWeight.bold,
               color: Colors.white,
             ),
@@ -95,13 +115,13 @@ class FinancialStatusDisplay extends StatelessWidget {
               Expanded(
                 child: Column(
                   children: [
-                    Text(
+                    const Text(
                       'Total Products',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: backgroundColor?.withValues(alpha: 0.6) ?? Colors.purple[200],
+                        color: Color(0xFFD8B4FE),
                       ),
                     ),
                     FittedBox(
@@ -121,18 +141,18 @@ class FinancialStatusDisplay extends StatelessWidget {
               Container(
                 height: 30,
                 width: 1,
-                color: backgroundColor?.withValues(alpha: 0.8) ?? Colors.purple[400],
+                color: accent.withValues(alpha: 0.35),
               ),
               Expanded(
                 child: Column(
                   children: [
-                    Text(
+                    const Text(
                       'Portfolio Value',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: backgroundColor?.withValues(alpha: 0.6) ?? Colors.purple[200],
+                        color: Color(0xFFD8B4FE),
                       ),
                     ),
                     FittedBox(
@@ -152,18 +172,18 @@ class FinancialStatusDisplay extends StatelessWidget {
               Container(
                 height: 30,
                 width: 1,
-                color: backgroundColor?.withValues(alpha: 0.8) ?? Colors.purple[400],
+                color: accent.withValues(alpha: 0.35),
               ),
               Expanded(
                 child: Column(
                   children: [
-                    Text(
+                    const Text(
                       'Fleets Active',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         fontSize: 12,
-                        color: backgroundColor?.withValues(alpha: 0.6) ?? Colors.purple[200],
+                        color: Color(0xFFD8B4FE),
                       ),
                     ),
                     FittedBox(

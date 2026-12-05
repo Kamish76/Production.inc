@@ -466,15 +466,16 @@ class MachineCard extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             subtitle!,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 11,
-                              color: Colors.white.withValues(alpha: 0.5),
+                              color: Color(0xFFA8B3C7),
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
+                  const SizedBox(width: 8),
                   // Active/Paused Badge
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -523,7 +524,7 @@ class MachineCard extends StatelessWidget {
                                 ? Colors.greenAccent
                                 : machineCount > 0
                                     ? Colors.amberAccent
-                                    : Colors.white54,
+                                    : const Color(0xFFA8B3C7),
                           ),
                         ),
                       ],
@@ -594,8 +595,8 @@ class MachineCard extends StatelessWidget {
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.green[700],
                               foregroundColor: Colors.white,
-                              disabledBackgroundColor: Colors.grey[850],
-                              disabledForegroundColor: Colors.grey[600],
+                              disabledBackgroundColor: const Color(0xFF232B3E),
+                              disabledForegroundColor: const Color(0xFFA8B3C7),
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(8),
@@ -614,8 +615,8 @@ class MachineCard extends StatelessWidget {
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.green[700],
                             foregroundColor: Colors.white,
-                            disabledBackgroundColor: Colors.grey[850],
-                            disabledForegroundColor: Colors.grey[600],
+                            disabledBackgroundColor: const Color(0xFF232B3E),
+                            disabledForegroundColor: const Color(0xFFA8B3C7),
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(8),
@@ -623,43 +624,56 @@ class MachineCard extends StatelessWidget {
                             elevation: 0,
                           ),
                         ),
-                  IconButton(
-                    icon: const Icon(Icons.recycling),
-                    tooltip: 'Salvage Machine',
-                    color: Colors.orangeAccent,
-                    disabledColor: Colors.grey[700],
-                    onPressed: canSalvage
-                        ? () {
-                            showDialog<void>(
-                              context: context,
-                              builder: (dialogContext) => AlertDialog(
-                                title: const Text('Salvage Machine'),
-                                content: Text(
-                                  'Salvage 1 Machine for +\$${salvageValue.toStringAsFixed(2)}?',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () =>
-                                        Navigator.of(dialogContext).pop(),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () {
-                                      Navigator.of(dialogContext).pop();
-                                      onSalvage?.call();
-                                    },
-                                    child: const Text('Salvage'),
-                                  ),
-                                ],
+                  if (canSalvage)
+                    OutlinedButton.icon(
+                      icon: const Icon(Icons.recycling, size: 16),
+                      label: const Text(
+                        'Salvage',
+                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.orangeAccent,
+                        side: BorderSide(
+                          color: Colors.orangeAccent.withValues(alpha: 0.45),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 8,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                      ),
+                      onPressed: () {
+                        showDialog<void>(
+                          context: context,
+                          builder: (dialogContext) => AlertDialog(
+                            title: const Text('Salvage Machine'),
+                            content: Text(
+                              'Salvage 1 Machine for +\$${salvageValue.toStringAsFixed(2)}?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(dialogContext).pop(),
+                                child: const Text('Cancel'),
                               ),
-                            );
-                          }
-                        : null,
-                  ),
+                              TextButton(
+                                onPressed: () {
+                                  Navigator.of(dialogContext).pop();
+                                  onSalvage?.call();
+                                },
+                                child: const Text('Salvage'),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                 ],
               ),
 
-              if (showCapacity) ...[
+              if (machineCount > 0 && showCapacity) ...[
                 const SizedBox(height: 12),
 
                 // 3. Capacity Stepper Row: [-] [Value] [+] + Unit label
@@ -683,14 +697,18 @@ class MachineCard extends StatelessWidget {
                           onPressed: canDecreaseCapacity ? onDecreaseCapacity : null,
                           icon: const Icon(Icons.remove_circle_outline),
                           color: Colors.redAccent,
-                          disabledColor: Colors.grey[700],
-                          iconSize: 22,
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(),
+                          disabledColor: const Color(0xFF64748B),
+                          iconSize: 24,
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          tooltip: 'Decrease Capacity',
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                           decoration: BoxDecoration(
                             color: const Color(0xFF131726),
                             borderRadius: BorderRadius.circular(8),
@@ -707,22 +725,26 @@ class MachineCard extends StatelessWidget {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 4),
                         IconButton(
                           onPressed: canIncreaseCapacity ? onIncreaseCapacity : null,
                           icon: const Icon(Icons.add_circle_outline),
                           color: Colors.greenAccent,
-                          disabledColor: Colors.grey[700],
-                          iconSize: 22,
-                          padding: const EdgeInsets.all(4),
-                          constraints: const BoxConstraints(),
+                          disabledColor: const Color(0xFF64748B),
+                          iconSize: 24,
+                          padding: const EdgeInsets.all(8),
+                          constraints: const BoxConstraints(
+                            minWidth: 40,
+                            minHeight: 40,
+                          ),
+                          tooltip: 'Increase Capacity',
                         ),
                       ],
                     ),
                     Text(
                       capacityUnit,
-                      style: TextStyle(
-                        color: Colors.white.withValues(alpha: 0.5),
+                      style: const TextStyle(
+                        color: Color(0xFFA8B3C7),
                         fontSize: 12,
                         fontStyle: FontStyle.italic,
                       ),
@@ -731,82 +753,84 @@ class MachineCard extends StatelessWidget {
                 ),
               ],
 
-              const SizedBox(height: 12),
+              if (machineCount > 0) ...[
+                const SizedBox(height: 12),
 
-              // 4. Throughput Upgrade Row: Throughput Badge + Upgrade Button
-              Wrap(
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  const Text(
-                    'Throughput:',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.amber.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: Colors.amberAccent.withValues(alpha: 0.3),
+                // 4. Throughput Upgrade Row: Throughput Badge + Upgrade Button
+                Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    const Text(
+                      'Throughput:',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    child: Text(
-                      'Lv.$throughputLevel',
-                      style: const TextStyle(
-                        color: Colors.amberAccent,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  if (throughputLabel.isNotEmpty)
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF131726),
-                        borderRadius: BorderRadius.circular(8),
+                        color: Colors.amber.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: accentColor.withValues(alpha: 0.35),
+                          color: Colors.amberAccent.withValues(alpha: 0.3),
                         ),
                       ),
                       child: Text(
-                        throughputLabel,
-                        style: TextStyle(
-                          color: accentColor,
+                        'Lv.$throughputLevel',
+                        style: const TextStyle(
+                          color: Colors.amberAccent,
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
                     ),
-                  ElevatedButton.icon(
-                    onPressed: canUpgradeThroughput ? onUpgradeThroughput : null,
-                    icon: const Icon(Icons.arrow_upward, size: 16),
-                    label: Text(
-                      isMaxThroughput 
-                          ? 'Max Level' 
-                          : 'Upgrade (\$${throughputUpgradeCost.toStringAsFixed(2)})',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: const Color(0xFF1E88E5),
-                      foregroundColor: Colors.white,
-                      disabledBackgroundColor: Colors.grey[850],
-                      disabledForegroundColor: Colors.grey[600],
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8),
+                    if (throughputLabel.isNotEmpty)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF131726),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.35),
+                          ),
+                        ),
+                        child: Text(
+                          throughputLabel,
+                          style: TextStyle(
+                            color: accentColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                      elevation: 0,
+                    ElevatedButton.icon(
+                      onPressed: canUpgradeThroughput ? onUpgradeThroughput : null,
+                      icon: const Icon(Icons.arrow_upward, size: 16),
+                      label: Text(
+                        isMaxThroughput
+                            ? 'Max Level'
+                            : 'Upgrade (\$${throughputUpgradeCost.toStringAsFixed(2)})',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF1E88E5),
+                        foregroundColor: Colors.white,
+                        disabledBackgroundColor: const Color(0xFF232B3E),
+                        disabledForegroundColor: const Color(0xFFA8B3C7),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        elevation: 0,
+                      ),
                     ),
-                  ),
-                ],
-              ),
+                  ],
+                ),
+              ],
 
               const SizedBox(height: 14),
 

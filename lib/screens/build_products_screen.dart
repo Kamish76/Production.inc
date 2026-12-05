@@ -5,13 +5,16 @@ import '../services/production_game_service.dart';
 import '../constants/game_constants.dart';
 import '../models/game_models.dart' as game;
 import '../models/game_data.dart';
+import '../widgets/screen_header.dart';
 import '../widgets/production_status_panel.dart';
 import '../widgets/message_display.dart';
 import '../widgets/tier_expansion_panel.dart';
 import '../widgets/tier_content_widget.dart';
 
 class BuildProductsScreen extends StatefulWidget {
-  const BuildProductsScreen({super.key});
+  final ValueChanged<int>? onSwitchTab;
+
+  const BuildProductsScreen({super.key, this.onSwitchTab});
 
   @override
   State<BuildProductsScreen> createState() => _BuildProductsScreenState();
@@ -66,9 +69,20 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     return Container(
       height: 42,
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListView(
-        scrollDirection: Axis.horizontal,
-        children: [
+      child: ShaderMask(
+        shaderCallback: (Rect bounds) {
+          return const LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Colors.white, Colors.white, Colors.transparent],
+            stops: [0.0, 0.88, 1.0],
+          ).createShader(bounds);
+        },
+        blendMode: BlendMode.dstIn,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.only(right: 20),
+          children: [
           _buildFilterChip(
             label: 'All Branches',
             emoji: '🌐',
@@ -103,6 +117,7 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
             ),
           ),
         ],
+        ),
       ),
     );
   }
@@ -172,39 +187,31 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
           child: SafeArea(
             child: Column(
               children: [
-                // Screen title
-                Container(
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
-                    children: [
-                      Icon(Icons.build, color: Colors.blue[400], size: 28),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Text(
-                          'Build Products',
-                          style: TextStyle(
-                            fontSize: 24,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
+                // Screen title with persistent cash pill, collapse toggle, and settings gear
+                ScreenHeader(
+                  icon: Icons.build,
+                  title: 'Build Products',
+                  iconColor: Colors.blue[400]!,
+                  showCashPill: true,
+                  showSettingsButton: true,
+                  actions: [
+                    IconButton(
+                      onPressed: _toggleAllTiers,
+                      icon: Icon(
+                        _areAllTiersExpanded()
+                            ? Icons.unfold_less
+                            : Icons.unfold_more,
+                        color: Colors.blue[400],
                       ),
-                      // Expand/Collapse All button
-                      IconButton(
-                        onPressed: _toggleAllTiers,
-                        icon: Icon(
-                          _areAllTiersExpanded()
-                              ? Icons.unfold_less
-                              : Icons.unfold_more,
-                          color: Colors.blue[400],
-                        ),
-                        tooltip:
-                            _areAllTiersExpanded()
-                                ? 'Collapse All'
-                                : 'Expand All',
+                      tooltip: _areAllTiersExpanded()
+                          ? 'Collapse All'
+                          : 'Expand All',
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
 
                 // Phase 3: Industry Branch Filter Bar
@@ -236,7 +243,14 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
                         itemCount: itemCount,
                         itemBuilder: (context, index) {
                           if (showWelcome && index == 0) {
-                            return const MessageDisplay.welcome();
+                            return MessageDisplay.welcome(
+                              actionLabel: widget.onSwitchTab != null
+                                  ? 'Go to Buy Materials'
+                                  : null,
+                              onAction: widget.onSwitchTab != null
+                                  ? () => widget.onSwitchTab!(0)
+                                  : null,
+                            );
                           }
                           final tierIndex = showWelcome ? index - 1 : index;
                           final entry = visibleTierEntries[tierIndex];

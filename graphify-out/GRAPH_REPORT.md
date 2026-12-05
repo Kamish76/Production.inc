@@ -1,17 +1,17 @@
-# Graph Report - Production.inc  (2026-12-04)
+# Graph Report - Production.inc  (2026-12-06)
 
 ## Corpus Check
-- 151 files · ~228,695 words
+- 151 files · ~229,643 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 13 file(s) not represented in the graph (top: (none) 12, .config 1)
 
 ## Summary
-- 3033 nodes · 3625 edges · 163 communities (139 shown, 24 thin omitted)
+- 3044 nodes · 3646 edges · 166 communities (141 shown, 25 thin omitted)
 - Extraction: 100% EXTRACTED · 0% INFERRED · 0% AMBIGUOUS
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `774c5ca7`
+- Built from commit: `74de4afe`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -36,9 +36,9 @@
 - Database Schema Documentation
 - Production.INC - Industry Standards Compliance TODO
 - Buy Materials Screen Decomposition - Complete Success! 🎉
-- ../models/game_models.dart
+- phase_a_release_prep_test.dart
 - sell_products_screen.dart
-- package:game1/models/game_state.dart
+- package:game1/services/production_game_service.dart
 - Testing Setup - Production.INC
 - Production.Inc v2.0 — Final Checks, Cleanups & Google Play Release Preparation Tracker (`RELEASE_PREPARATION_AND_CLEANUP.md`)
 - Production.INC
@@ -46,7 +46,7 @@
 - game_icon.dart
 - Control Screen Nested Sections - Implementation Summary
 - Product Unlock Persistence System
-- tier_content_widget.dart
+- screen_header.dart
 - build_products_screen.dart
 - control_screen.dart
 - Industry Standards Compliance Report - Production.INC Flutter Game
@@ -78,7 +78,7 @@
 - lazy_indexed_stack.dart
 - main_game_screen.dart
 - 📋 Production.INC — Master Release & Quarterly Maintenance Checklist (`CHECKLIST.md`)
-- package:flutter/material.dart
+- package:provider/provider.dart
 - package:game1/models/game_models.dart
 - message_display.dart
 - @visibleForTesting
@@ -102,13 +102,13 @@
 - responsive_utils.dart
 - auto_sell_preview.dart
 - main_menu_screen.dart
-- factory_tier_card.dart
-- 📝 NOTES
+- order_card.dart
+- List
 - StatelessWidget
 - financial_status_display.dart
 - Bug Fix Summary
 - Build Speed Multiplier - Minimum Time Floor
-- State
+- shipping_screen.dart
 - manifest.json
 - Refactored Load System (v1.4.19)
 - Release Checklist
@@ -124,12 +124,12 @@
 - 📋 Phase 9A Core Features & Specifications
 - 📋 Phase 6 Implementation Checklist
 - grouped_production_item.dart
-- phase12_selling_automation_test.dart
+- package:flutter/material.dart
 - responsive_viewport_matrix_test.dart
 - Structure Overview
 - Refactored Save System (v1.4.19)
 - Common Issues
-- 03_automation_v1.5/README.md
+- Sprint 3: Automation System, Control Screen & Quality Hardening (v1.5)
 - 📋 Phase 12 Core Verification Pillars & Test Matrix
 - 📋 Phase 9B Core Features & Specifications
 - [1.4.8] - 2025-07-06 ✅ RELEASED
@@ -145,21 +145,24 @@
 - Development Setup
 - 01_legacy_v1.0-v1.4/README.md
 - Sprint 2: Architecture Decomposition & Industry Standards (v1.4)
-- 📋 DOCUMENTATION
-- 📊 MONITORING & FEEDBACK
+- 03_automation_v1.5/README.md
+- 🎯 Recommended Action Plan
 - ⚡ Phase 8: High-Throughput Automation: Batch Crafting & Bulk Procurement (✅ Completed)
 - 🚚 Phase 10: Logistics Fleet Overhaul: Payload Capacities & Variety Caps (✅ Completed)
 - Production.INC v2.0 Major Update — Active Task Backlog & Release Roadmap (`TODO_SEP_23.md`)
-- 🎯 PRE-UPLOAD VERIFICATION
+- 🔴 HIGH PRIORITY (Complete Within 1 Week)
+- 🟡 MEDIUM PRIORITY (Complete Within 2 Weeks)
+- game_icon_test.dart
+- ⚠️ High Priority Issues
 - Sprint 4: Version 2.0 (v2.0 Major Update) — Phases 1 through 12
-- package:provider/provider.dart
+- 🔗 Industry References
+- phase13_lazy_load_and_rnd_gate_test.dart
 - [1.4.18] - 2025-07-10
+- Implementation Design
 - package:flutter/foundation.dart
-- package:game1/services/production_game_service.dart
 - [1.4.6] - 2025-07-05
 - [1.4.7] - 2025-07-06
 - GEMINI.md
-- IndustryBranch
 - TechBranch
 
 ## God Nodes (most connected - your core abstractions)
@@ -177,19 +180,19 @@
 ## Surprising Connections (you probably didn't know these)
 - `_buildUiScaleSection` --references--> `UiSettingsProvider`  [EXTRACTED]
   lib/screens/settings_screen.dart → lib/providers/ui_settings_provider.dart
-- `_AutoBuyStatusWidgetState` --references--> `ProductionGameService`  [EXTRACTED]
-  lib/screens/buy_materials_screen.dart → lib/services/production_game_service.dart
 - `build` --references--> `ProductionGameService`  [EXTRACTED]
   lib/screens/buy_materials_screen.dart → lib/services/production_game_service.dart
 - `_startTimer` --references--> `ProductionGameService`  [EXTRACTED]
   lib/screens/buy_materials_screen.dart → lib/services/production_game_service.dart
 - `_ControlScreenState` --references--> `ProductionGameService`  [EXTRACTED]
   lib/screens/control_screen.dart → lib/services/production_game_service.dart
+- `build` --references--> `ProductionGameService`  [EXTRACTED]
+  lib/screens/control_screen.dart → lib/services/production_game_service.dart
 
 ## Import Cycles
 - None detected.
 
-## Communities (163 total, 24 thin omitted)
+## Communities (166 total, 25 thin omitted)
 
 ### Community 0 - "production_game_service.dart"
 Cohesion: 0.01
@@ -220,8 +223,8 @@ Cohesion: 0.05
 Nodes (42): 1. Auto-Buy Machine System ⭐, 2. Auto-Build Machine System ⭐⭐, 3. Control Screen Redesign 🎨, Better Visual Feedback, Bug #1: Auto-Build Material Leak 🔴 CRITICAL, Bug #2: Unlock Display Issue 🟡 HIGH, Bug #3: Auto-Buy/Build Not Triggering Unlocks 🟡 HIGH, Bug #4: Duplicate ID Generation 🟡 MEDIUM (+34 more)
 
 ### Community 7 - "Version 1.5.0 Pre-Release Checklist"
-Cohesion: 0.08
-Nodes (25): Alternative: App Bundle (Recommended), App Signing, Beta Testing Configuration, Build Configuration, Build Process, 📱 BUILD & SIGNING, ✅ CODE & BUILD, Code Quality (+17 more)
+Cohesion: 0.05
+Nodes (41): Alternative: App Bundle (Recommended), App Signing, Beta Testing Configuration, Build Configuration, Build Information, Build Process, 📱 BUILD & SIGNING, ✅ CODE & BUILD (+33 more)
 
 ### Community 8 - "machine_setup_view.dart"
 Cohesion: 0.08
@@ -264,24 +267,24 @@ Cohesion: 0.06
 Nodes (32): active_productions, active_shipping_orders, Automatic Backup, Backup and Recovery, build_quantity_preferences, buy_quantity_preferences, Core Tables, Data Integrity (+24 more)
 
 ### Community 18 - "Production.INC - Industry Standards Compliance TODO"
-Cohesion: 0.06
-Nodes (32): API Deprecation, Breaking Changes & Test Failures (Oct 8, 2025), Build Optimization, CI/CD Pipeline, Code Quality, Completion Checklist:, 🚨 CRITICAL PRIORITY (Fix Immediately), Definition of Done: (+24 more)
+Cohesion: 0.09
+Nodes (22): API Deprecation, Completion Checklist:, 🚨 CRITICAL PRIORITY (Fix Immediately), Definition of Done:, Developer Experience, Documentation, Immediate Actions (< 30 minutes each):, Key Documentation: (+14 more)
 
 ### Community 19 - "Buy Materials Screen Decomposition - Complete Success! 🎉"
 Cohesion: 0.06
 Nodes (32): 1. **ScreenHeader** (`lib/widgets/screen_header.dart`) ⭐⭐⭐, 2. **MoneyDisplay** (`lib/widgets/money_display.dart`) ⭐⭐, 3. **BuyMaterialCard** (`lib/widgets/buy_material_card.dart`) ⭐⭐, 4. **QuantitySelectorButton** (`lib/widgets/quantity_selector_button.dart`) ⭐⭐⭐, After Decomposition, Architecture Benefits, Before Decomposition, Buy Materials Screen Decomposition - Complete Success! 🎉 (+24 more)
 
-### Community 20 - "../models/game_models.dart"
-Cohesion: 0.15
-Nodes (9): CorporateContract, build, _buildClientChip, ClientReputationBar, gameService, build, contract, CorporateContractCard (+1 more)
+### Community 20 - "phase_a_release_prep_test.dart"
+Cohesion: 0.13
+Nodes (5): main, main, main, main, main
 
 ### Community 21 - "sell_products_screen.dart"
 Cohesion: 0.06
-Nodes (25): _areAllTiersExpanded, _b2bSubTabController, build, _buildAutoShipToggles, _buildB2BContractsTab, _buildCompletedDispatchCard, _buildContractCard, _buildContractList (+17 more)
+Nodes (26): _areAllTiersExpanded, _b2bSubTabController, build, _buildAutoShipToggles, _buildB2BContractsTab, _buildCompletedDispatchCard, _buildContractCard, _buildContractList (+18 more)
 
-### Community 22 - "package:game1/models/game_state.dart"
-Cohesion: 0.11
-Nodes (9): main, main, main, main, main, main, main, main (+1 more)
+### Community 22 - "package:game1/services/production_game_service.dart"
+Cohesion: 0.13
+Nodes (9): main, main, main, main, main, main, cleanupTestEnvironment, createTestGameService (+1 more)
 
 ### Community 23 - "Testing Setup - Production.INC"
 Cohesion: 0.07
@@ -301,31 +304,31 @@ Nodes (26): 1. Enhanced Migration System, 2. Automatic Schema Verification, 3. M
 
 ### Community 27 - "game_icon.dart"
 Cohesion: 0.08
-Nodes (22): assetPath, build, _buildFallbackEmoji, fallbackEmoji, fit, _fleetAssetMap, forBadge, forFleet (+14 more)
+Nodes (23): assetPath, build, _buildFallbackEmoji, fallbackEmoji, fit, _fleetAssetMap, forBadge, forFleet (+15 more)
 
 ### Community 28 - "Control Screen Nested Sections - Implementation Summary"
-Cohesion: 0.08
-Nodes (25): 1. `lib/screens/control_screen.dart`, 2. `lib/screens/main_game_screen.dart`, Bottom Navigation Structure (5 tabs), Code Quality, Conclusion, Control Screen Nested Sections - Implementation Summary, Date, Features (+17 more)
+Cohesion: 0.10
+Nodes (21): 1. `lib/screens/control_screen.dart`, 2. `lib/screens/main_game_screen.dart`, Bottom Navigation Structure (5 tabs), Code Quality, Conclusion, Control Screen Nested Sections - Implementation Summary, Date, Features (+13 more)
 
 ### Community 29 - "Product Unlock Persistence System"
 Cohesion: 0.08
 Nodes (25): 1. Unlock Detection, 2. Automatic Unlock Checking, 3. Persistence Flow, 4. Database Schema, 5. Key Components, After Restart, Benefits, Example: Battery and Solar Cells (+17 more)
 
-### Community 30 - "tier_content_widget.dart"
-Cohesion: 0.08
-Nodes (19): build, emojiSize, fontSize, items, OrderItemsList, verticalPadding, actions, build (+11 more)
+### Community 30 - "screen_header.dart"
+Cohesion: 0.09
+Nodes (15): actions, build, icon, iconColor, ScreenHeader, showCashPill, showSettingsButton, title (+7 more)
 
 ### Community 31 - "build_products_screen.dart"
 Cohesion: 0.08
-Nodes (23): _areAllTiersExpanded, build, _buildAutoBuildStatusWithControls, _buildFilterChip, _buildIndustryBranchFilterBar, _buildModalAddProductChip, _buildModalPriorityItem, _buildPinnedProductChip (+15 more)
+Nodes (22): _areAllTiersExpanded, build, _buildAutoBuildStatusWithControls, _buildFilterChip, _buildIndustryBranchFilterBar, _buildModalAddProductChip, _buildModalPriorityItem, _buildPinnedProductChip (+14 more)
 
 ### Community 32 - "control_screen.dart"
-Cohesion: 0.09
-Nodes (12): _buildMachineControlsSection, _buildMachinesSection, _buildPrestigeSection, _buildRnDLabSection, _buildRnDSubTabButton, _buildSectionButton, _buildSettingsAccessSection, _buildTiersSection (+4 more)
+Cohesion: 0.10
+Nodes (13): _buildMachineControlsSection, _buildMachinesSection, _buildPrestigeSection, _buildResponsiveCardGroup, _buildRnDLabSection, _buildRnDSubTabButton, _buildSectionButton, _buildTiersSection (+5 more)
 
 ### Community 33 - "Industry Standards Compliance Report - Production.INC Flutter Game"
-Cohesion: 0.05
-Nodes (39): 10. **Performance Monitoring** - MEDIUM, 1. **Version Inconsistency** - ✅ RESOLVED, 2. **Test Infrastructure Failures** - CRITICAL, 3. **Deprecated API Usage** - HIGH, 4. **Production Logging Issues** - HIGH, 5. **Dependency Management** - HIGH, 6. **CI/CD Pipeline Missing** - HIGH, 7. **Linting Configuration** - MEDIUM (+31 more)
+Cohesion: 0.08
+Nodes (26): 10. **Performance Monitoring** - MEDIUM, 1. **Version Inconsistency** - ✅ RESOLVED, 2. **Test Infrastructure Failures** - CRITICAL, 3. **Deprecated API Usage** - HIGH, 7. **Linting Configuration** - MEDIUM, 8. **Security Enhancements** - MEDIUM, 9. **Build Configuration** - MEDIUM, Analysis Results: (+18 more)
 
 ### Community 34 - "TierExpansionPanel Integration - Complete Success! 🎉"
 Cohesion: 0.06
@@ -340,8 +343,8 @@ Cohesion: 0.08
 Nodes (23): 1. Auto-Buy Fix (Line ~868), 2. Auto-Build Fix (Line ~1176), After Fix, Before Fix, Bug Fix: Auto-Buy/Auto-Build Machines Not Triggering Unlocks, Changelog Entry, Changes Made, Code Flow Comparison (+15 more)
 
 ### Community 37 - "package:game1/services/game_persistence_service.dart"
-Cohesion: 0.15
-Nodes (6): main, main, main, main, gameService, main
+Cohesion: 0.13
+Nodes (8): main, main, main, main, main, main, gameService, main
 
 ### Community 38 - "Production.INC - Version 1.5.0 Beta Release Notes"
 Cohesion: 0.09
@@ -356,7 +359,7 @@ Cohesion: 0.09
 Nodes (21): actionButton, availableMaterials, build, buildableQuantity, _buildHeader, _buildLockedCard, _buildMaterialsSection, _buildQuantitySelector (+13 more)
 
 ### Community 41 - "Widget Consolidation Report - Massive Success! 🎉"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (21): 1. **FinancialStatusDisplay** - Combined 2 widgets into 1 🔥, 2. **OrderCard** - Combined 2 widgets into 1 🚀, 3. **File Cleanup** - Removed empty/unused files ✨, Applied to Screens, **Architecture Benefits:**, **Buy Materials Screen:**, **Code Reduction:**, **Compilation Status:** (+13 more)
 
 ### Community 42 - "Bug Fix Summary: Newly Unlocked Items Not Showing in Build Section"
@@ -372,8 +375,8 @@ Cohesion: 0.10
 Nodes (16): _checkBasicPartsUnlockConditions, _checkComplexPartsUnlockConditions, _checkIntermediatePartsUnlockConditions, _checkRetailProductsUnlockConditions, clearCache, _generateGameStateHash, getAllUnlockedProducts, getTierProgressString (+8 more)
 
 ### Community 45 - "../services/production_game_service.dart"
-Cohesion: 0.09
-Nodes (16): build, _buildPayloadBadge, FleetUpgradeCard, gameService, build, _buildStepperButton, gameService, ShippingManifestDrawer (+8 more)
+Cohesion: 0.06
+Nodes (31): CorporateContract, build, _buildClientChip, ClientReputationBar, gameService, build, contract, CorporateContractCard (+23 more)
 
 ### Community 46 - "🛡️ Phase 12: Comprehensive System Quality & Cross-Pipeline Integration Verification — Results Report"
 Cohesion: 0.10
@@ -392,8 +395,8 @@ Cohesion: 0.11
 Nodes (18): After Refactoring, Before Refactoring, Benefits of This Structure, BuildProductsScreen Responsibilities, Child Widget Responsibilities, Current Implementation, Data Flow, Future Implementation (with TierExpansionPanel) (+10 more)
 
 ### Community 50 - "production_status_panel.dart"
-Cohesion: 0.06
-Nodes (30): build, completedTime, _formatDateTime, items, OrderCard, orderId, OrderStatus, progress (+22 more)
+Cohesion: 0.10
+Nodes (19): activeCount, build, createState, currentProgress, earliestStartTime, gameService, GroupedProduction, _groupProductionTasks (+11 more)
 
 ### Community 51 - "🎮 Core Game Systems (Version 2.0)"
 Cohesion: 0.11
@@ -420,8 +423,8 @@ Cohesion: 0.11
 Nodes (18): 1. Canvas & Export Specs, 1. `pubspec.yaml` Asset Registration & `flutter_svg`, 2. Backward-Compatible `GameIcon` Widget, 2. Suggested Directory Structure, 3. Industry Branch Color Coding Guide, 📦 Batch 1: Core Foundation — Raw Materials & Starter Parts (Priority: ★★★★★), ⚙️ Batch 2: Factory Machinery & Logistics Fleet (Priority: ★★★★★), 📺 Batch 3: Tier 2 Intermediates & Early Retail (Priority: ★★★★☆) (+10 more)
 
 ### Community 57 - "tier_expansion_panel.dart"
-Cohesion: 0.08
-Nodes (20): backgroundColor, badge, build, child, contentBuilder, createState, didUpdateWidget, _expanded (+12 more)
+Cohesion: 0.11
+Nodes (18): backgroundColor, badge, build, child, contentBuilder, createState, didUpdateWidget, _expanded (+10 more)
 
 ### Community 58 - "phase5_prestige_ipo_test.dart"
 Cohesion: 0.11
@@ -432,24 +435,24 @@ Cohesion: 0.12
 Nodes (13): _activated, alignment, build, builders, createState, didUpdateWidget, index, initState (+5 more)
 
 ### Community 60 - "main_game_screen.dart"
-Cohesion: 0.12
-Nodes (10): build, createState, _currentIndex, dispose, initialIndex, initState, MainGameScreen, _MainGameScreenState (+2 more)
+Cohesion: 0.11
+Nodes (13): _accentColorForIndex, build, _buildShippingNavIcon, createState, _currentIndex, dispose, initialIndex, initState (+5 more)
 
 ### Community 61 - "📋 Production.INC — Master Release & Quarterly Maintenance Checklist (`CHECKLIST.md`)"
 Cohesion: 0.12
 Nodes (17): 1.1 Android Signing & Production Build Packaging, 1.2 Store Listing Visual Assets & Media, 1.3 Store Listing Copywriting, 1.4 Git Branch Merge & Final Release Tag, 1. 📱 Google Play Target SDK & Android Platform Baseline, 2. 📦 Flutter Dependencies & Security Advisory Audit, 3. 🛡️ Google Play Policy & Data Safety Quarterly Sanity Check, 4. 📊 Android Vitals & Quality Review (Play Console) (+9 more)
 
-### Community 62 - "package:flutter/material.dart"
-Cohesion: 0.13
-Nodes (5): main, testDbName, main, main, main
+### Community 62 - "package:provider/provider.dart"
+Cohesion: 0.12
+Nodes (6): main, testDbName, main, main, main, main
 
 ### Community 63 - "package:game1/models/game_models.dart"
-Cohesion: 0.20
-Nodes (3): main, main, main
+Cohesion: 0.14
+Nodes (5): main, main, testDbName, main, main
 
 ### Community 64 - "message_display.dart"
 Cohesion: 0.11
-Nodes (16): build, _buildEmptyMessage, _buildWelcomeCard, empty, extraText, icon, iconColor, iconSize (+8 more)
+Nodes (18): actionLabel, build, _buildEmptyMessage, _buildWelcomeCard, empty, extraText, icon, iconColor (+10 more)
 
 ### Community 65 - "@visibleForTesting"
 Cohesion: 0.12
@@ -460,12 +463,12 @@ Cohesion: 0.12
 Nodes (12): actionType, AutoSellLogEntry, clientOrBatchName, copyWith, fromJson, id, items, timestamp (+4 more)
 
 ### Community 67 - "ProductionGameService"
-Cohesion: 0.09
-Nodes (16): build, _buildStatusItem, _countdownTimer, createState, dispose, initState, _startTimer, build (+8 more)
+Cohesion: 0.14
+Nodes (13): _AutoBuyStatusWidget, _AutoBuyStatusWidgetState, build, _buildStatusItem, BuyMaterialsScreen, _countdownTimer, createState, dispose (+5 more)
 
 ### Community 68 - "package:flutter_test/flutter_test.dart"
 Cohesion: 0.15
-Nodes (8): main, main, main, testDbName, main, materialPrices, main, main
+Nodes (8): main, main, main, main, testDbName, main, materialPrices, main
 
 ### Community 69 - "Build Products Screen Refactoring Summary"
 Cohesion: 0.09
@@ -492,8 +495,8 @@ Cohesion: 0.14
 Nodes (12): anyProductBuilt, AutoBuildTickResult, buildsPerMachinePerTick, itemsBuilt, materialsConsumed, performAutoBuildTick, pooledBuildsRemaining, safeBuildsPerMachine (+4 more)
 
 ### Community 75 - "rnd_lab_beta_gate_view.dart"
-Cohesion: 0.14
-Nodes (11): build, _codeController, _copyDiscordLink, createState, dispose, gameService, _isSubmitting, RnDLabBetaGateView (+3 more)
+Cohesion: 0.10
+Nodes (15): BuildProductsScreen, _BuildProductsScreenState, SellProductsScreen, _SellProductsScreenState, build, _codeController, _copyDiscordLink, createState (+7 more)
 
 ### Community 76 - "Bug Fix: Duplicate ID Error and Machine Purchase Save Integrity"
 Cohesion: 0.13
@@ -504,8 +507,8 @@ Cohesion: 0.14
 Nodes (13): AutoBuyTickResult, itemsPurchased, maxPasses, moneyRemaining, moneySpent, passCount, performAutoBuyTick, pooledBuys (+5 more)
 
 ### Community 78 - "deconstruction_bay_card.dart"
-Cohesion: 0.15
-Nodes (13): build, _buildDeconstructionRow, _buildEmptyInventoryCard, _buildFilterChip, _buildQtyButton, createState, DeconstructionBayCard, _DeconstructionBayCardState (+5 more)
+Cohesion: 0.13
+Nodes (15): IndustryBranch, IndustryBranchExtension, build, _buildDeconstructionRow, _buildEmptyInventoryCard, _buildFilterChip, _buildQtyButton, createState (+7 more)
 
 ### Community 79 - "phase4_rnd_lab_test.dart"
 Cohesion: 0.18
@@ -520,7 +523,7 @@ Cohesion: 0.15
 Nodes (12): 🎮 1. Project Overview, 🏗️ 2. Architecture & File Structure, ⚙️ 3. Core Tech Stack & Dependencies, ⚠️ 4. Critical Engineering Rules & Gotchas, 🎨 5. UI/UX & Design Guidelines, 🧪 6. Testing & Validation Workflow, Production.INC — Agent & Developer Context Guide (`context.md`), 🚨 Rule 1: Database Migrations & Schema Changes (HIGH RISK) (+4 more)
 
 ### Community 83 - "CRITICAL BUG FOUND: Auto-Build Material Leak"
-Cohesion: 0.14
+Cohesion: 0.15
 Nodes (13): Conclusion, CRITICAL BUG FOUND: Auto-Build Material Leak, Example Scenario, FOUND IT! Lines 1089-1095, Problem Description, Recommended Fix, Root Cause, The Bug (+5 more)
 
 ### Community 84 - "responsive_utils.dart"
@@ -532,20 +535,20 @@ Cohesion: 0.17
 Nodes (10): actionType, AutoSellActionType, AutoSellNextAction, clientOrBatchName, estimatedRevenue, estimatedTransitSeconds, isReady, stagedItems (+2 more)
 
 ### Community 86 - "main_menu_screen.dart"
-Cohesion: 0.17
-Nodes (7): build, _buildMenuButton, discordInviteUrl, launchDiscordIntent, MainMenuScreen, _showAboutDialog, _showInstructionsDialog
+Cohesion: 0.15
+Nodes (8): build, _buildPrimaryButton, _buildSecondaryButton, discordInviteUrl, launchDiscordIntent, MainMenuScreen, _showAboutDialog, _showInstructionsDialog
 
-### Community 87 - "factory_tier_card.dart"
-Cohesion: 0.18
-Nodes (10): build, _buildCurrentTierCard, _buildMaxTierBanner, _buildNextTierUpgradeCard, _buildPerkPill, _buildRequirementRow, _buildRoadmapCard, FactoryTierCard (+2 more)
+### Community 87 - "order_card.dart"
+Cohesion: 0.13
+Nodes (11): build, completedTime, _formatDateTime, items, OrderCard, orderId, OrderStatus, progress (+3 more)
 
-### Community 88 - "📝 NOTES"
-Cohesion: 0.50
-Nodes (4): Build Information, Issues & Decisions, 📝 NOTES, Special Instructions
+### Community 88 - "List"
+Cohesion: 0.14
+Nodes (10): build, _buildPayloadBadge, FleetUpgradeCard, gameService, build, emojiSize, fontSize, items (+2 more)
 
 ### Community 89 - "StatelessWidget"
-Cohesion: 0.11
-Nodes (15): BuyMaterialsScreen, AutoSellSetupSheet, build, show, GameCard, GameProgressIndicator, QuantitySelector, GameDialog (+7 more)
+Cohesion: 0.17
+Nodes (11): ShippingScreen, GameCard, GameProgressIndicator, QuantitySelector, GameDialog, ItemCard, AutoBuildMachineCard, AutoBuyMachineCard (+3 more)
 
 ### Community 90 - "financial_status_display.dart"
 Cohesion: 0.17
@@ -559,9 +562,9 @@ Nodes (10): Bug Fix Summary, Changed File, Documentation, Impact, Issue, Root Ca
 Cohesion: 0.18
 Nodes (10): Build Speed Multiplier - Minimum Time Floor, Examples, Files Modified, Impact, Problem, Solution, Summary, Testing (+2 more)
 
-### Community 93 - "State"
-Cohesion: 0.24
-Nodes (8): _AutoBuyStatusWidget, _AutoBuyStatusWidgetState, ControlScreen, _ControlScreenState, SellProductsScreen, _SellProductsScreenState, TierExpansionPanel, _TierExpansionPanelState
+### Community 93 - "shipping_screen.dart"
+Cohesion: 0.18
+Nodes (6): _buildFleetDispatchTab, createState, _displayLimit, onSwitchTab, ShippingHistoryView, _ShippingHistoryViewState
 
 ### Community 94 - "manifest.json"
 Cohesion: 0.18
@@ -623,6 +626,10 @@ Nodes (9): 1. 🏷️ Selling Products Screen: Logistics Fleet Capacity Visibili
 Cohesion: 0.22
 Nodes (6): build, gameService, _getGroupedRemainingTime, _getTierColor, groupedProduction, GroupedProductionItem
 
+### Community 109 - "package:flutter/material.dart"
+Cohesion: 0.17
+Nodes (7): AutoSellSetupSheet, build, show, build, child, scale, UiScaleWrapper
+
 ### Community 111 - "Structure Overview"
 Cohesion: 0.25
 Nodes (8): AppColors, EconomicConstants, LimitsConstants, SaveConstants, Structure Overview, TimerConstants, UIConstants & TypographyConstants, UnlockThresholds
@@ -635,9 +642,9 @@ Nodes (8): Refactored Save System (v1.4.19), `_saveActiveProductions(DatabaseExe
 Cohesion: 0.25
 Nodes (8): Common Issues, Database Errors, Debug Configuration, Enable Debug Logging, Performance Issues, Test Environment Setup, Troubleshooting, Unlock System Issues
 
-### Community 114 - "03_automation_v1.5/README.md"
-Cohesion: 0.14
-Nodes (9): Bug Fix: Auto-Build Material Leak (v1.5.0+), 📁 Archived Documents & Specifications, ⚙️ Automation Specifications & Design Notes, 🐛 Bug Fixes & Postmortems (`bug_fixes/`), 🛠️ Feature Implementations, 🏆 Key Achievements, 🎯 Overview, 🚀 Release & Milestone Summaries (+1 more)
+### Community 114 - "Sprint 3: Automation System, Control Screen & Quality Hardening (v1.5)"
+Cohesion: 0.25
+Nodes (8): 📁 Archived Documents & Specifications, ⚙️ Automation Specifications & Design Notes, 🐛 Bug Fixes & Postmortems (`bug_fixes/`), 🛠️ Feature Implementations, 🏆 Key Achievements, 🎯 Overview, 🚀 Release & Milestone Summaries, Sprint 3: Automation System, Control Screen & Quality Hardening (v1.5)
 
 ### Community 115 - "📋 Phase 12 Core Verification Pillars & Test Matrix"
 Cohesion: 0.25
@@ -699,13 +706,9 @@ Nodes (5): 📁 Archived Files & Specifications, 💡 Game Concept & Design, �
 Cohesion: 0.33
 Nodes (6): 📁 Archived Documents & Reports, 📊 Audits & Strategy, 🏆 Key Achievements, 🎯 Overview, 🧩 Refactoring & Consolidation Reports, Sprint 2: Architecture Decomposition & Industry Standards (v1.4)
 
-### Community 130 - "📋 DOCUMENTATION"
-Cohesion: 0.50
-Nodes (4): Developer, 📋 DOCUMENTATION, Testing, User-Facing
-
-### Community 131 - "📊 MONITORING & FEEDBACK"
-Cohesion: 0.50
-Nodes (4): Feedback Channels, First 24 Hours, First Week, 📊 MONITORING & FEEDBACK
+### Community 131 - "🎯 Recommended Action Plan"
+Cohesion: 0.40
+Nodes (5): **Phase 1: Critical Fixes (Week 1)**, **Phase 2: Infrastructure (Week 2)**, **Phase 3: Quality Improvements (Week 3)**, **Phase 4: Production Readiness (Week 4)**, 🎯 Recommended Action Plan
 
 ### Community 132 - "⚡ Phase 8: High-Throughput Automation: Batch Crafting & Bulk Procurement (✅ Completed)"
 Cohesion: 0.33
@@ -719,25 +722,33 @@ Nodes (6): 1. 📦 Carrier Fleet Payload & Variety Matrix, 2. 📋 Fleet UI & Pa
 Cohesion: 0.33
 Nodes (6): 🎯 Objective & Overview, 📦 Phase 9A: B2B Contract Overhaul: Retail & Manufacturing Types (✅ Completed), 📋 Phase 9A Implementation Checklist, Production.INC v2.0 Major Update — Active Task Backlog & Release Roadmap (`TODO_SEP_23.md`), 🗺️ Version 2.0 Active Finalization Roadmap, 🏆 Version 2.0 (v2.0 Major Update) — Sprint Wrap-Up Certification
 
-### Community 135 - "🎯 PRE-UPLOAD VERIFICATION"
+### Community 135 - "🔴 HIGH PRIORITY (Complete Within 1 Week)"
+Cohesion: 0.40
+Nodes (5): Breaking Changes & Test Failures (Oct 8, 2025), CI/CD Pipeline, Dependency Management, 🔴 HIGH PRIORITY (Complete Within 1 Week), Logging System
+
+### Community 136 - "🟡 MEDIUM PRIORITY (Complete Within 2 Weeks)"
+Cohesion: 0.40
+Nodes (5): Build Optimization, Code Quality, 🟡 MEDIUM PRIORITY (Complete Within 2 Weeks), Performance Monitoring, Security Enhancements
+
+### Community 138 - "⚠️ High Priority Issues"
 Cohesion: 0.50
-Nodes (4): Final Checks, Gameplay Verification, Performance Checks, 🎯 PRE-UPLOAD VERIFICATION
+Nodes (4): 4. **Production Logging Issues** - HIGH, 5. **Dependency Management** - HIGH, 6. **CI/CD Pipeline Missing** - HIGH, ⚠️ High Priority Issues
 
 ### Community 139 - "Sprint 4: Version 2.0 (v2.0 Major Update) — Phases 1 through 12"
 Cohesion: 0.40
 Nodes (5): 🎯 Overview, Sprint 4: Version 2.0 (v2.0 Major Update) — Phases 1 through 12, 🗄️ Sprint Deliverables & Architecture Documents, 📊 Verification Scorecard, 🏆 Version 2.0 Architecture Roadmap (Phases 1–12)
 
-### Community 141 - "package:provider/provider.dart"
-Cohesion: 0.13
-Nodes (4): main, main, main, main
+### Community 140 - "🔗 Industry References"
+Cohesion: 0.50
+Nodes (4): Flutter Best Practices:, 🔗 Industry References, Security Guidelines:, Testing Standards:
 
 ### Community 142 - "[1.4.18] - 2025-07-10"
 Cohesion: 0.50
 Nodes (4): [1.4.18] - 2025-07-10, 📊 Performance Monitoring, 🎯 Planned Enhancements, 🔄 Planning Phase
 
-### Community 147 - "package:game1/services/production_game_service.dart"
-Cohesion: 0.20
-Nodes (6): main, main, testDbName, cleanupTestEnvironment, createTestGameService, initializeTestEnvironment
+### Community 143 - "Implementation Design"
+Cohesion: 0.50
+Nodes (4): Implementation Design, Screen Structure, Screen Structure, Single Screen with Nested Sections
 
 ### Community 148 - "[1.4.6] - 2025-07-05"
 Cohesion: 0.67
@@ -748,21 +759,21 @@ Cohesion: 0.67
 Nodes (3): [1.4.7] - 2025-07-06, 🛠️ Technical Enhancements, 🎨 UI & Visual Improvements
 
 ## Knowledge Gaps
-- **1387 isolated node(s):** `TimerConstants`, `SaveConstants`, `LimitsConstants`, `EconomicConstants`, `UnlockThresholds` (+1382 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2374 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **24 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **1397 isolated node(s):** `TimerConstants`, `SaveConstants`, `LimitsConstants`, `EconomicConstants`, `UnlockThresholds` (+1392 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 2384 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `ProductionGameService` connect `ProductionGameService` to `production_game_service.dart`, `machine_setup_view.dart`, `machine_card.dart`, `economy_balance_simulation_test.dart`, `item_card.dart`, `settings_screen.dart`, `../models/game_models.dart`, `sell_products_screen.dart`, `tier_content_widget.dart`, `build_products_screen.dart`, `control_screen.dart`, `package:game1/services/game_persistence_service.dart`, `game_dialog.dart`, `../services/production_game_service.dart`, `production_status_panel.dart`, `main.dart`, `package:game1/models/game_models.dart`, `prestige_card.dart`, `rnd_lab_beta_gate_view.dart`, `deconstruction_bay_card.dart`, `factory_tier_card.dart`, `financial_status_display.dart`, `State`, `auto_sell_status_card.dart`, `grouped_production_item.dart`?**
-  _High betweenness centrality (0.034) - this node is a cross-community bridge._
+- **Why does `ProductionGameService` connect `ProductionGameService` to `production_game_service.dart`, `machine_setup_view.dart`, `machine_card.dart`, `economy_balance_simulation_test.dart`, `item_card.dart`, `settings_screen.dart`, `sell_products_screen.dart`, `screen_header.dart`, `build_products_screen.dart`, `control_screen.dart`, `package:game1/services/game_persistence_service.dart`, `game_dialog.dart`, `../services/production_game_service.dart`, `production_status_panel.dart`, `main.dart`, `package:game1/models/game_models.dart`, `prestige_card.dart`, `rnd_lab_beta_gate_view.dart`, `deconstruction_bay_card.dart`, `List`, `financial_status_display.dart`, `shipping_screen.dart`, `auto_sell_status_card.dart`, `grouped_production_item.dart`?**
+  _High betweenness centrality (0.036) - this node is a cross-community bridge._
 - **What connects `TimerConstants`, `SaveConstants`, `LimitsConstants` to the rest of the system?**
-  _1387 weakly-connected nodes found - possible documentation gaps or missing edges._
+  _1397 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `production_game_service.dart` be split into smaller, more focused modules?**
-  _Cohesion score 0.008368200836820083 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.008403361344537815 - nodes in this community are weakly interconnected._
 - **Why does `Production.INC v2.0 Major Update — Active Task Backlog & Release Roadmap (`TODO_SEP_23.md`)` connect `Production.INC v2.0 Major Update — Active Task Backlog & Release Roadmap (`TODO_SEP_23.md`)` to `⚡ Phase 8: High-Throughput Automation: Batch Crafting & Bulk Procurement (✅ Completed)`, `🚚 Phase 10: Logistics Fleet Overhaul: Payload Capacities & Variety Caps (✅ Completed)`, `📋 Phase 13 Core Verification Pillars & Specifications`, `📋 Phase 6 Implementation Checklist`, `DOCUMENTATION_INDEX.md`, `📋 Phase 12 Core Verification Pillars & Test Matrix`, `📋 Phase 9B Core Features & Specifications`, `🛒 Phase 11: Commercial Dispatch Manifest: Multi-Product Bulk Selling UI (✅ Completed)`, `📋 Phase 7 Core Features & Specifications`?**
-  _High betweenness centrality (0.017) - this node is a cross-community bridge._
+  _High betweenness centrality (0.021) - this node is a cross-community bridge._
 - **Should `game_constants.dart` be split into smaller, more focused modules?**
   _Cohesion score 0.013986013986013986 - nodes in this community are weakly interconnected._
 - **Should `game_state.dart` be split into smaller, more focused modules?**

@@ -12,7 +12,9 @@ import '../widgets/lazy_tab_loader.dart';
 
 /// Phase 2: Upgraded Commercial Dispatch & B2B Logistics Center
 class ShippingScreen extends StatelessWidget {
-  const ShippingScreen({super.key});
+  final ValueChanged<int>? onSwitchTab;
+
+  const ShippingScreen({super.key, this.onSwitchTab});
 
   @override
   Widget build(BuildContext context) {
@@ -34,6 +36,8 @@ class ShippingScreen extends StatelessWidget {
                   icon: Icons.local_shipping,
                   title: 'Logistics & Dispatch Center',
                   iconColor: Colors.orange[400]!,
+                  showCashPill: true,
+                  showSettingsButton: true,
                 ),
 
                 // Tab bar for Fleet Dispatch and History
@@ -148,12 +152,14 @@ class ShippingScreen extends StatelessWidget {
         ),
 
         if (activeOrders.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 40),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 40),
             child: MessageDisplay.empty(
               icon: Icons.inventory_2_outlined,
               title: 'Fleet Couriers Idle',
               subtitle: 'Sell products in the warehouse or dispatch orders to start shipping!',
+              actionLabel: onSwitchTab != null ? 'Go to Sales Hub' : null,
+              onAction: onSwitchTab != null ? () => onSwitchTab!(2) : null,
             ),
           )
         else

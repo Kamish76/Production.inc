@@ -281,9 +281,9 @@ class _RnDLabBetaGateViewState extends State<RnDLabBetaGateView> {
                               letterSpacing: 1.2,
                             ),
                             decoration: InputDecoration(
-                              hintText: 'Enter secret beta access key...',
-                              hintStyle: TextStyle(
-                                color: Colors.grey[500],
+                              hintText: 'Enter beta access key',
+                              hintStyle: const TextStyle(
+                                color: Color(0xFF94A3B8),
                                 letterSpacing: 0.5,
                               ),
                               filled: true,

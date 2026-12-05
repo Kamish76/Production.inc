@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/production_game_service.dart';
 import '../models/game_models.dart';
+import '../utils/responsive_utils.dart';
 import 'buy_materials_screen.dart';
 import 'build_products_screen.dart';
 import 'sell_products_screen.dart';
@@ -21,19 +22,32 @@ class _MainGameScreenState extends State<MainGameScreen> {
   late int _currentIndex;
   late PageController _pageController;
 
-  final List<Widget> _screens = [
-    const BuyMaterialsScreen(),
-    const BuildProductsScreen(),
-    const SellProductsScreen(),
-    const ShippingScreen(),
-    const ControlScreen(),
-  ];
+  late final List<Widget> _screens;
+
+  void _switchToTab(int index) {
+    if (!mounted) return;
+    setState(() {
+      _currentIndex = index;
+    });
+    _pageController.animateToPage(
+      index,
+      duration: const Duration(milliseconds: 280),
+      curve: Curves.easeInOut,
+    );
+  }
 
   @override
   void initState() {
     super.initState();
     _currentIndex = widget.initialIndex;
     _pageController = PageController(initialPage: widget.initialIndex);
+    _screens = [
+      const BuyMaterialsScreen(),
+      BuildProductsScreen(onSwitchTab: _switchToTab),
+      SellProductsScreen(onSwitchTab: _switchToTab),
+      ShippingScreen(onSwitchTab: _switchToTab),
+      const ControlScreen(),
+    ];
   }
 
   @override
@@ -86,17 +100,87 @@ class _MainGameScreenState extends State<MainGameScreen> {
       );
     }
 
-    // Game is loaded, show normal interface
+    // Game is loaded, show adaptive interface (BottomNav on phone, NavigationRail on tablet+)
+    final bool isCompact = ResponsiveUtils.isCompact(context);
+    final Widget pageView = PageView(
+      controller: _pageController,
+      onPageChanged: (index) {
+        setState(() {
+          _currentIndex = index;
+        });
+      },
+      children: _screens,
+    );
+
+    if (!isCompact) {
+      return Scaffold(
+        body: Row(
+          children: [
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF1A1A2E), Color(0xFF16213E)],
+                ),
+                border: Border(
+                  right: BorderSide(color: Colors.white12, width: 1),
+                ),
+              ),
+              child: NavigationRail(
+                selectedIndex: _currentIndex,
+                onDestinationSelected: _switchToTab,
+                backgroundColor: Colors.transparent,
+                labelType: NavigationRailLabelType.all,
+                useIndicator: true,
+                indicatorColor: _accentColorForIndex(_currentIndex)
+                    .withValues(alpha: 0.22),
+                selectedLabelTextStyle: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+                unselectedLabelTextStyle: const TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 12,
+                ),
+                destinations: [
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.shopping_cart, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.shopping_cart, color: Colors.green[400]),
+                    label: const Text('Buy'),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.build, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.build, color: Colors.blue[400]),
+                    label: const Text('Build'),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.attach_money, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.attach_money, color: Colors.purple[400]),
+                    label: const Text('Sell'),
+                  ),
+                  NavigationRailDestination(
+                    icon: _buildShippingNavIcon(isSelected: false),
+                    selectedIcon: _buildShippingNavIcon(isSelected: true),
+                    label: const Text('Shipping'),
+                  ),
+                  NavigationRailDestination(
+                    icon: const Icon(Icons.tune, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.tune, color: Colors.cyan[400]),
+                    label: const Text('Control'),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(child: pageView),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
-          body: PageView(
-            controller: _pageController,
-            onPageChanged: (index) {
-              setState(() {
-                _currentIndex = index;
-              });
-            },
-            children: _screens,
-          ),
+          body: pageView,
           bottomNavigationBar: Container(
             decoration: BoxDecoration(
               gradient: const LinearGradient(
@@ -205,37 +289,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Selector<ProductionGameService, int>(
-                      selector: (context, gameService) {
-                        final int freeSlots =
-                            gameService.state.maxSimultaneousShipments -
-                                gameService.state.activeShippingOrders.length;
-                        final int readyContracts =
-                            gameService.state.corporateContracts.where((c) {
-                          if (c.status != ContractStatus.active &&
-                              c.status != ContractStatus.available) {
-                            return false;
-                          }
-                          return c.canFulfill(gameService.state.products);
-                        }).length;
-                        return (freeSlots > 0 ? freeSlots : 0) + readyContracts;
-                      },
-                      builder: (context, shippingBadgeCount, child) {
-                        return Badge(
-                          isLabelVisible: shippingBadgeCount > 0,
-                          label: Text('$shippingBadgeCount'),
-                          backgroundColor: Colors.redAccent,
-                          child: child,
-                        );
-                      },
-                      child: Icon(
-                        Icons.local_shipping,
-                        color:
-                            _currentIndex == 3
-                                ? Colors.orange[400]
-                                : Colors.grey[400],
-                      ),
-                    ),
+                    child: _buildShippingNavIcon(isSelected: _currentIndex == 3),
                   ),
                   label: 'Shipping',
                 ),
@@ -263,5 +317,48 @@ class _MainGameScreenState extends State<MainGameScreen> {
             ),
           ),
         );
+  }
+
+  Color _accentColorForIndex(int index) {
+    switch (index) {
+      case 0:
+        return Colors.green[400]!;
+      case 1:
+        return Colors.blue[400]!;
+      case 2:
+        return Colors.purple[400]!;
+      case 3:
+        return Colors.orange[400]!;
+      case 4:
+      default:
+        return Colors.cyan[400]!;
+    }
+  }
+
+  Widget _buildShippingNavIcon({required bool isSelected}) {
+    return Selector<ProductionGameService, int>(
+      selector: (context, gameService) {
+        // Only badge actionable fulfillable contracts, never idle courier slots
+        return gameService.state.corporateContracts.where((c) {
+          if (c.status != ContractStatus.active &&
+              c.status != ContractStatus.available) {
+            return false;
+          }
+          return c.canFulfill(gameService.state.products);
+        }).length;
+      },
+      builder: (context, shippingBadgeCount, child) {
+        return Badge(
+          isLabelVisible: shippingBadgeCount > 0,
+          label: Text('$shippingBadgeCount'),
+          backgroundColor: Colors.redAccent,
+          child: child,
+        );
+      },
+      child: Icon(
+        Icons.local_shipping,
+        color: isSelected ? Colors.orange[400] : const Color(0xFF94A3B8),
+      ),
+    );
   }
 }
