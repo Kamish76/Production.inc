@@ -386,9 +386,18 @@ class AppColors {
   static const Color textSecondary = Color(0xFFB0BEC5);
   static const Color textHint = Color(0xFF78909C);
 
-  // Background colors
-  static const Color cardBackground = Color(0xFF263238);
-  static const Color surfaceBackground = Color(0xFF37474F);
+  // Background colors (dark-slate industrial surface ladder)
+  static const Color surface0 = Color(0xFF0F1420);
+  static const Color surface1 = Color(0xFF171F30);
+  static const Color surface2 = Color(0xFF1F2A40);
+  static const Color borderSubtle = Color(0xFF2B3954);
+  static const Color cardBackground = surface1;
+  static const Color surfaceBackground = surface2;
+
+  // Restrained industrial functional accents
+  static const Color accentEmerald = Color(0xFF22C55E);
+  static const Color accentAmber = Color(0xFFF59E0B);
+  static const Color accentSlateBlue = Color(0xFF38BDF8);
 
   // Border colors
   static const Color borderLight = Color(0xFF546E7A);

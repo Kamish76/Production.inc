@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 import '../models/game_models.dart';
 import '../utils/responsive_utils.dart';
@@ -22,6 +23,7 @@ class MainGameScreen extends StatefulWidget {
 class _MainGameScreenState extends State<MainGameScreen> {
   late int _currentIndex;
   late PageController _pageController;
+  final ValueNotifier<int> _controlSectionNotifier = ValueNotifier<int>(0);
   StreamSubscription<MpEarnedEvent>? _mpSub;
 
   late final List<Widget> _screens;
@@ -48,7 +50,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
       BuildProductsScreen(onSwitchTab: _switchToTab),
       SellProductsScreen(onSwitchTab: _switchToTab),
       ShippingScreen(onSwitchTab: _switchToTab),
-      const ControlScreen(),
+      ControlScreen(sectionNotifier: _controlSectionNotifier),
     ];
     _mpSub = context
         .read<ProductionGameService>()
@@ -92,13 +94,14 @@ class _MainGameScreenState extends State<MainGameScreen> {
             ),
           ],
         ),
-        action: _currentIndex != 4
-            ? SnackBarAction(
-                label: 'View',
-                textColor: Colors.purpleAccent,
-                onPressed: () => _switchToTab(4),
-              )
-            : null,
+        action: SnackBarAction(
+          label: 'View',
+          textColor: AppColors.accentAmber,
+          onPressed: () {
+            _controlSectionNotifier.value = 2; // Upgrades
+            _switchToTab(4);
+          },
+        ),
       ),
     );
   }
@@ -106,6 +109,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
   @override
   void dispose() {
     _mpSub?.cancel();
+    _controlSectionNotifier.dispose();
     _pageController.dispose();
     super.dispose();
   }
@@ -158,6 +162,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
     final bool isCompact = ResponsiveUtils.isCompact(context);
     final Widget pageView = PageView(
       controller: _pageController,
+      physics: const NeverScrollableScrollPhysics(),
       onPageChanged: (index) {
         setState(() {
           _currentIndex = index;
@@ -199,30 +204,30 @@ class _MainGameScreenState extends State<MainGameScreen> {
                   fontSize: 12,
                 ),
                 destinations: [
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.shopping_cart, color: Color(0xFF94A3B8)),
-                    selectedIcon: Icon(Icons.shopping_cart, color: Colors.green[400]),
-                    label: const Text('Buy'),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.shopping_cart, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.shopping_cart, color: AppColors.accentEmerald),
+                    label: Text('Buy'),
+                  ),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.build, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.build, color: AppColors.accentAmber),
+                    label: Text('Build'),
                   ),
                   NavigationRailDestination(
-                    icon: const Icon(Icons.build, color: Color(0xFF94A3B8)),
-                    selectedIcon: Icon(Icons.build, color: Colors.blue[400]),
-                    label: const Text('Build'),
-                  ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.attach_money, color: Color(0xFF94A3B8)),
-                    selectedIcon: Icon(Icons.attach_money, color: Colors.purple[400]),
+                    icon: _buildSellNavIcon(isSelected: false),
+                    selectedIcon: _buildSellNavIcon(isSelected: true),
                     label: const Text('Sell'),
                   ),
-                  NavigationRailDestination(
-                    icon: _buildShippingNavIcon(isSelected: false),
-                    selectedIcon: _buildShippingNavIcon(isSelected: true),
-                    label: const Text('Shipping'),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.local_shipping, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.local_shipping, color: AppColors.accentAmber),
+                    label: Text('Shipping'),
                   ),
-                  NavigationRailDestination(
-                    icon: const Icon(Icons.tune, color: Color(0xFF94A3B8)),
-                    selectedIcon: Icon(Icons.tune, color: Colors.cyan[400]),
-                    label: const Text('Control'),
+                  const NavigationRailDestination(
+                    icon: Icon(Icons.tune, color: Color(0xFF94A3B8)),
+                    selectedIcon: Icon(Icons.tune, color: AppColors.accentSlateBlue),
+                    label: Text('Control'),
                   ),
                 ],
               ),
@@ -252,21 +257,12 @@ class _MainGameScreenState extends State<MainGameScreen> {
             ),
             child: BottomNavigationBar(
               currentIndex: _currentIndex,
-              onTap: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-                _pageController.animateToPage(
-                  index,
-                  duration: const Duration(milliseconds: 300),
-                  curve: Curves.easeInOut,
-                );
-              },
+              onTap: _switchToTab,
               type: BottomNavigationBarType.fixed,
               backgroundColor: Colors.transparent,
               elevation: 0,
               selectedItemColor: Colors.white,
-              unselectedItemColor: Colors.grey[400],
+              unselectedItemColor: const Color(0xFF94A3B8),
               selectedLabelStyle: const TextStyle(
                 fontWeight: FontWeight.bold,
                 fontSize: 12,
@@ -279,7 +275,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
                     decoration: BoxDecoration(
                       color:
                           _currentIndex == 0
-                              ? Colors.green[600]?.withValues(alpha: 0.3)
+                              ? AppColors.accentEmerald.withValues(alpha: 0.22)
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -287,8 +283,8 @@ class _MainGameScreenState extends State<MainGameScreen> {
                       Icons.shopping_cart,
                       color:
                           _currentIndex == 0
-                              ? Colors.green[400]
-                              : Colors.grey[400],
+                              ? AppColors.accentEmerald
+                              : const Color(0xFF94A3B8),
                     ),
                   ),
                   label: 'Buy',
@@ -299,7 +295,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
                     decoration: BoxDecoration(
                       color:
                           _currentIndex == 1
-                              ? Colors.blue[600]?.withValues(alpha: 0.3)
+                              ? AppColors.accentAmber.withValues(alpha: 0.22)
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -307,8 +303,8 @@ class _MainGameScreenState extends State<MainGameScreen> {
                       Icons.build,
                       color:
                           _currentIndex == 1
-                              ? Colors.blue[400]
-                              : Colors.grey[400],
+                              ? AppColors.accentAmber
+                              : const Color(0xFF94A3B8),
                     ),
                   ),
                   label: 'Build',
@@ -319,17 +315,11 @@ class _MainGameScreenState extends State<MainGameScreen> {
                     decoration: BoxDecoration(
                       color:
                           _currentIndex == 2
-                              ? Colors.purple[600]?.withValues(alpha: 0.3)
+                              ? AppColors.accentEmerald.withValues(alpha: 0.22)
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(
-                      Icons.attach_money,
-                      color:
-                          _currentIndex == 2
-                              ? Colors.purple[400]
-                              : Colors.grey[400],
-                    ),
+                    child: _buildSellNavIcon(isSelected: _currentIndex == 2),
                   ),
                   label: 'Sell',
                 ),
@@ -339,11 +329,17 @@ class _MainGameScreenState extends State<MainGameScreen> {
                     decoration: BoxDecoration(
                       color:
                           _currentIndex == 3
-                              ? Colors.orange[600]?.withValues(alpha: 0.3)
+                              ? AppColors.accentAmber.withValues(alpha: 0.22)
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: _buildShippingNavIcon(isSelected: _currentIndex == 3),
+                    child: Icon(
+                      Icons.local_shipping,
+                      color:
+                          _currentIndex == 3
+                              ? AppColors.accentAmber
+                              : const Color(0xFF94A3B8),
+                    ),
                   ),
                   label: 'Shipping',
                 ),
@@ -353,7 +349,7 @@ class _MainGameScreenState extends State<MainGameScreen> {
                     decoration: BoxDecoration(
                       color:
                           _currentIndex == 4
-                              ? Colors.cyan[600]?.withValues(alpha: 0.3)
+                              ? AppColors.accentSlateBlue.withValues(alpha: 0.22)
                               : Colors.transparent,
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -361,8 +357,8 @@ class _MainGameScreenState extends State<MainGameScreen> {
                       Icons.tune,
                       color:
                           _currentIndex == 4
-                              ? Colors.cyan[400]
-                              : Colors.grey[400],
+                              ? AppColors.accentSlateBlue
+                              : const Color(0xFF94A3B8),
                     ),
                   ),
                   label: 'Control',
@@ -376,23 +372,21 @@ class _MainGameScreenState extends State<MainGameScreen> {
   Color _accentColorForIndex(int index) {
     switch (index) {
       case 0:
-        return Colors.green[400]!;
-      case 1:
-        return Colors.blue[400]!;
       case 2:
-        return Colors.purple[400]!;
+        return AppColors.accentEmerald;
+      case 1:
       case 3:
-        return Colors.orange[400]!;
+        return AppColors.accentAmber;
       case 4:
       default:
-        return Colors.cyan[400]!;
+        return AppColors.accentSlateBlue;
     }
   }
 
-  Widget _buildShippingNavIcon({required bool isSelected}) {
+  Widget _buildSellNavIcon({required bool isSelected}) {
     return Selector<ProductionGameService, int>(
       selector: (context, gameService) {
-        // Only badge actionable fulfillable contracts, never idle courier slots
+        // Badge actionable fulfillable B2B contracts on Sell (where B2B Contracts live)
         return gameService.state.corporateContracts.where((c) {
           if (c.status != ContractStatus.active &&
               c.status != ContractStatus.available) {
@@ -401,17 +395,17 @@ class _MainGameScreenState extends State<MainGameScreen> {
           return c.canFulfill(gameService.state.products);
         }).length;
       },
-      builder: (context, shippingBadgeCount, child) {
+      builder: (context, fulfillableCount, child) {
         return Badge(
-          isLabelVisible: shippingBadgeCount > 0,
-          label: Text('$shippingBadgeCount'),
+          isLabelVisible: fulfillableCount > 0,
+          label: Text('$fulfillableCount'),
           backgroundColor: Colors.redAccent,
           child: child,
         );
       },
       child: Icon(
-        Icons.local_shipping,
-        color: isSelected ? Colors.orange[400] : const Color(0xFF94A3B8),
+        Icons.attach_money,
+        color: isSelected ? AppColors.accentEmerald : const Color(0xFF94A3B8),
       ),
     );
   }

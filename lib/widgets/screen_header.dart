@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../screens/settings_screen.dart';
 import '../services/production_game_service.dart';
+import '../utils/format_utils.dart';
 import '../utils/responsive_utils.dart';
 
 /// Reusable screen header widget used across multiple screens
@@ -64,11 +65,14 @@ class ScreenHeader extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    '\$${money.toStringAsFixed(2)}',
+                    money >= 10000
+                        ? formatCompactCurrency(money)
+                        : '\$${money.toStringAsFixed(2)}',
                     style: const TextStyle(
                       color: Color(0xFF86EFAC),
                       fontSize: 13,
                       fontWeight: FontWeight.bold,
+                      fontFeatures: [FontFeature.tabularFigures()],
                     ),
                   ),
                 );

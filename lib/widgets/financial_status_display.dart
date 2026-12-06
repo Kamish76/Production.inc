@@ -84,123 +84,109 @@ class FinancialStatusDisplay extends StatelessWidget {
     final totalProducts = gameService.state.products.values.fold(0, (sum, count) => sum + count);
     final portfolioValue = _calculatePortfolioValue();
 
-    final accent = backgroundColor ?? const Color(0xFFA855F7);
+    final accent = backgroundColor ?? const Color(0xFF38BDF8);
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: const Color(0xFF1C1C32),
-        borderRadius: BorderRadius.circular(14),
+        color: const Color(0xFF171F30),
+        borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: accent.withValues(alpha: 0.45),
-          width: 1.2,
+          color: const Color(0xFF2B3954),
+          width: 1.0,
         ),
       ),
-      child: Column(
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Text(
-            'Money: \$${gameService.state.money.toStringAsFixed(2)}',
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: Colors.white,
+          Expanded(
+            child: Column(
+              children: [
+                const Text(
+                  'Total Products',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF94A3B8),
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '$totalProducts',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+              ],
             ),
-            textAlign: TextAlign.center,
           ),
-          const SizedBox(height: 8),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: [
-              Expanded(
-                child: Column(
-                  children: [
-                    const Text(
-                      'Total Products',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFD8B4FE),
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '$totalProducts',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+          Container(
+            height: 26,
+            width: 1,
+            color: accent.withValues(alpha: 0.25),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                const Text(
+                  'Portfolio Value',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF94A3B8),
+                  ),
                 ),
-              ),
-              Container(
-                height: 30,
-                width: 1,
-                color: accent.withValues(alpha: 0.35),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    const Text(
-                      'Portfolio Value',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFD8B4FE),
-                      ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '\$${portfolioValue.toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFF86EFAC),
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '\$${portfolioValue.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
-              ),
-              Container(
-                height: 30,
-                width: 1,
-                color: accent.withValues(alpha: 0.35),
-              ),
-              Expanded(
-                child: Column(
-                  children: [
-                    const Text(
-                      'Fleets Active',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: Color(0xFFD8B4FE),
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${gameService.state.activeShippingOrders.length}/${gameService.state.maxSimultaneousShipments}',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
+              ],
+            ),
+          ),
+          Container(
+            height: 26,
+            width: 1,
+            color: accent.withValues(alpha: 0.25),
+          ),
+          Expanded(
+            child: Column(
+              children: [
+                const Text(
+                  'Fleets Active',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    color: Color(0xFF94A3B8),
+                  ),
                 ),
-              ),
-            ],
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    '${gameService.state.activeShippingOrders.length}/${gameService.state.maxSimultaneousShipments}',
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Color(0xFFFBBF24),
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),

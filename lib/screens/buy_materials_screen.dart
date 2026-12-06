@@ -5,7 +5,6 @@ import '../services/production_game_service.dart';
 import '../services/product_unlock_service.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/screen_header.dart';
-import '../widgets/financial_status_display.dart';
 import '../widgets/item_card.dart';
 
 class BuyMaterialsScreen extends StatelessWidget {
@@ -29,40 +28,42 @@ class BuyMaterialsScreen extends StatelessWidget {
           child: SafeArea(
             child: Column(
               children: [
-                // Screen title
-                ScreenHeader(
+                // Screen title with universal cash pill and settings gear
+                const ScreenHeader(
                   icon: Icons.shopping_cart,
                   title: 'Buy Materials',
-                  iconColor: Colors.green[400]!,
+                  iconColor: Color(0xFF22C55E),
+                  showCashPill: true,
                   showSettingsButton: true,
                 ),
-                // Money display
-                FinancialStatusDisplay(
-                  gameService: gameService,
-                  mode: FinancialDisplayMode.moneyOnly,
-                ),
 
-                // Auto-Buy Machine Status Info (v1.5.0) - Isolated stateful countdown
-                if (gameService.state.autoBuyMachinesOwned > 0)
-                  const _AutoBuyStatusWidget(),
-
-                // Materials list: single-column on phones, 2-column grid on tablet+
+                // Scrollable auto-buy status + materials list/grid
                 Expanded(
                   child: ResponsiveUtils.isCompact(context)
-                      ? ListView.builder(
-                          padding: const EdgeInsets.all(8),
-                          itemCount: unlockedMaterials.length,
-                          itemBuilder: (context, index) {
-                            final material = unlockedMaterials[index];
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 6),
-                              child: ItemCard(
-                                item: material,
-                                gameService: gameService,
-                                mode: ItemCardMode.buy,
+                      ? CustomScrollView(
+                          slivers: [
+                            if (gameService.state.autoBuyMachinesOwned > 0)
+                              const SliverToBoxAdapter(
+                                child: _AutoBuyStatusWidget(),
                               ),
-                            );
-                          },
+                            SliverPadding(
+                              padding: const EdgeInsets.all(8),
+                              sliver: SliverList.builder(
+                                itemCount: unlockedMaterials.length,
+                                itemBuilder: (context, index) {
+                                  final material = unlockedMaterials[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: ItemCard(
+                                      item: material,
+                                      gameService: gameService,
+                                      mode: ItemCardMode.buy,
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
                         )
                       : LayoutBuilder(
                           builder: (context, constraints) {
@@ -70,29 +71,39 @@ class BuyMaterialsScreen extends StatelessWidget {
                             final double maxGridWidth =
                                 constraints.maxWidth.clamp(0, 960).toDouble();
                             final double cardWidth = (maxGridWidth - 32 - gap) / 2;
-                            return SingleChildScrollView(
-                              padding: const EdgeInsets.all(16),
-                              child: Center(
-                                child: ConstrainedBox(
-                                  constraints: const BoxConstraints(maxWidth: 928),
-                                  child: Wrap(
-                                    spacing: gap,
-                                    runSpacing: gap,
-                                    children: unlockedMaterials
-                                        .map(
-                                          (material) => SizedBox(
-                                            width: cardWidth,
-                                            child: ItemCard(
-                                              item: material,
-                                              gameService: gameService,
-                                              mode: ItemCardMode.buy,
-                                            ),
-                                          ),
-                                        )
-                                        .toList(),
+                            return CustomScrollView(
+                              slivers: [
+                                if (gameService.state.autoBuyMachinesOwned > 0)
+                                  const SliverToBoxAdapter(
+                                    child: _AutoBuyStatusWidget(),
+                                  ),
+                                SliverPadding(
+                                  padding: const EdgeInsets.all(16),
+                                  sliver: SliverToBoxAdapter(
+                                    child: Center(
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(maxWidth: 928),
+                                        child: Wrap(
+                                          spacing: gap,
+                                          runSpacing: gap,
+                                          children: unlockedMaterials
+                                              .map(
+                                                (material) => SizedBox(
+                                                  width: cardWidth,
+                                                  child: ItemCard(
+                                                    item: material,
+                                                    gameService: gameService,
+                                                    mode: ItemCardMode.buy,
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                        ),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                              ],
                             );
                           },
                         ),
@@ -312,11 +323,11 @@ class _AutoBuyStatusWidgetState extends State<_AutoBuyStatusWidget> {
                 color: Colors.red[400],
                 disabledColor: Colors.grey,
                 iconSize: 24,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
 
               // Capacity display
               Container(
@@ -340,7 +351,7 @@ class _AutoBuyStatusWidgetState extends State<_AutoBuyStatusWidget> {
                 ),
               ),
 
-              const SizedBox(width: 12),
+              const SizedBox(width: 8),
 
               // Increment button
               IconButton(
@@ -348,8 +359,8 @@ class _AutoBuyStatusWidgetState extends State<_AutoBuyStatusWidget> {
                 icon: const Icon(Icons.add_circle_outline),
                 color: Colors.green[400],
                 iconSize: 24,
-                padding: const EdgeInsets.all(4),
-                constraints: const BoxConstraints(),
+                padding: const EdgeInsets.all(8),
+                constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
               ),
             ],
           ),

@@ -4,13 +4,16 @@ import '../services/production_game_service.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/factory_tier_card.dart';
+import '../widgets/game_dialog.dart';
 import '../widgets/tech_tree_card.dart';
 import '../widgets/prestige_card.dart';
 import '../widgets/machine_card.dart';
 import '../widgets/lazy_indexed_stack.dart';
 
 class ControlScreen extends StatefulWidget {
-  const ControlScreen({super.key});
+  final ValueNotifier<int>? sectionNotifier;
+
+  const ControlScreen({super.key, this.sectionNotifier});
 
   @override
   State<ControlScreen> createState() => _ControlScreenState();
@@ -19,6 +22,28 @@ class ControlScreen extends StatefulWidget {
 class _ControlScreenState extends State<ControlScreen> {
   // Toggle between 0 (Machines), 1 (Tiers), 2 (Upgrades), and 3 (Prestige)
   int _selectedSection = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.sectionNotifier != null) {
+      _selectedSection = widget.sectionNotifier!.value;
+      widget.sectionNotifier!.addListener(_onExternalSectionChanged);
+    }
+  }
+
+  void _onExternalSectionChanged() {
+    final next = widget.sectionNotifier?.value;
+    if (next != null && next != _selectedSection && mounted) {
+      setState(() => _selectedSection = next);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.sectionNotifier?.removeListener(_onExternalSectionChanged);
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -322,16 +347,28 @@ class _ControlScreenState extends State<ControlScreen> {
                     if (canRespec) ...[
                       const SizedBox(height: 6),
                       TextButton.icon(
-                        onPressed: () => gameService.respecUpgrades(),
-                        icon: const Icon(Icons.refresh, size: 14, color: Colors.amber),
+                        onPressed: () {
+                          showDialog(
+                            context: context,
+                            builder: (_) => GameDialog.confirmation(
+                              title: 'Respec Upgrades?',
+                              content:
+                                  'Reset all unlocked upgrades and refund ${state.totalSpentMilestonePoints} MP to spend again?',
+                              icon: Icons.refresh,
+                              iconColor: Colors.amber,
+                              confirmText: 'Respec',
+                              onConfirm: () => gameService.respecUpgrades(),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.refresh, size: 15, color: Colors.amber),
                         label: Text(
                           'Respec (${state.totalSpentMilestonePoints} MP)',
-                          style: const TextStyle(color: Colors.amber, fontSize: 11),
+                          style: const TextStyle(color: Colors.amber, fontSize: 12),
                         ),
                         style: TextButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                          minimumSize: Size.zero,
-                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                          minimumSize: const Size(44, 36),
                         ),
                       ),
                     ],
