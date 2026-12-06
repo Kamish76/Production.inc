@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/game_models.dart';
 import '../models/game_data.dart';
+import '../models/game_state.dart';
 import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 
@@ -158,6 +159,24 @@ class ClientReputationBar extends StatelessWidget {
               backgroundColor: Colors.white10,
               valueColor: AlwaysStoppedAnimation<Color>(clientColor),
             ),
+          ),
+          const SizedBox(height: 4),
+          Builder(
+            builder: (_) {
+              final branch = GameState.getClientBranch(client.id);
+              final masteryLv = gameService.state.getIndustryMasteryLevel(branch);
+              final bonusPct = (gameService.state.getIndustryB2BBonus(branch) * 100).round();
+              return Text(
+                'Mastery Lv.$masteryLv (+$bonusPct% B2B)',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: clientColor.withValues(alpha: 0.9),
+                  fontSize: 9,
+                  fontWeight: FontWeight.w600,
+                ),
+              );
+            },
           ),
           const SizedBox(height: 4),
           Row(

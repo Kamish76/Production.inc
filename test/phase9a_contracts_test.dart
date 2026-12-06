@@ -81,18 +81,21 @@ void main() {
         expect(contract.canFulfill(const {'wires': 50, 'box': 20}), isTrue);
       });
 
-      test('Contract slots scale by Factory Tier (T1: 3, T2: 3, T3: 4, T4: 5)', () {
+      test('Contract slots scale by Factory Tier (T1: 0, T2: 1, T3: 3, T4: 5, T5: 6)', () {
         var state = gameService.state.copyWith(factoryTier: 1);
-        expect(state.maxContractSlots, 3);
+        expect(state.maxContractSlots, 0);
 
         state = gameService.state.copyWith(factoryTier: 2);
-        expect(state.maxContractSlots, 3);
+        expect(state.maxContractSlots, 1);
 
         state = gameService.state.copyWith(factoryTier: 3);
-        expect(state.maxContractSlots, 4);
+        expect(state.maxContractSlots, 3);
 
         state = gameService.state.copyWith(factoryTier: 4);
         expect(state.maxContractSlots, 5);
+
+        state = gameService.state.copyWith(factoryTier: 5);
+        expect(state.maxContractSlots, 6);
       });
     });
 

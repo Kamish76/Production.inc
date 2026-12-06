@@ -44,6 +44,22 @@ class GameData {
       buyPrice: 5.0,
       emoji: '🪟',
     ),
+
+    // Progression Overhaul: Tier 3 & Tier 4 Specialized Feedstocks
+    Material(
+      id: 'lithium',
+      name: 'Lithium',
+      description: 'Refined reactive alkali metal for high-density energy cells',
+      buyPrice: 14.0,
+      emoji: '🧪',
+    ),
+    Material(
+      id: 'carbon_composite',
+      name: 'Carbon Composite',
+      description: 'Aerospace-grade carbon fiber weave for cleanroom chassis & rotors',
+      buyPrice: 24.0,
+      emoji: '⬛',
+    ),
   ];
 
   // Foundation products (as specified in concept)
@@ -605,7 +621,127 @@ class GameData {
     ),
 
     // =========================================================================
-    // Phase 5: Prestige Prototype Product Line
+    // Expanded Complex Parts (Tier 3 & Tier 4 Cross-Branch Assemblies)
+    // =========================================================================
+    Product(
+      id: 'actuator_assembly',
+      name: 'Actuator Assembly',
+      description: 'Multi-joint precision servo actuator with integrated controller',
+      sellPrice: 360.0,
+      emoji: '🦾',
+      requiredMaterials: {
+        'servo_motor': 2,
+        'chassis_alloy': 1,
+        'gear_mechanism': 1,
+      },
+      productionTimeSeconds: 32.0,
+      baseShippingTimeSeconds: 12.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.robotics,
+    ),
+    Product(
+      id: 'smart_grid_module',
+      name: 'Smart Grid Module',
+      description: 'Intelligent power distribution controller with solid-state switching',
+      sellPrice: 410.0,
+      emoji: '🔌',
+      requiredMaterials: {
+        'inverter_unit': 1,
+        'microcontroller': 1,
+        'lithium': 2,
+      },
+      productionTimeSeconds: 34.0,
+      baseShippingTimeSeconds: 13.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.cleanEnergy,
+    ),
+    Product(
+      id: 'sensor_suite',
+      name: 'Sensor Suite',
+      description: 'Integrated optical, lidar, and telemetry array',
+      sellPrice: 440.0,
+      emoji: '📡',
+      requiredMaterials: {
+        'image_sensor': 1,
+        'display_screen': 1,
+        'microcontroller': 1,
+      },
+      productionTimeSeconds: 36.0,
+      baseShippingTimeSeconds: 14.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.consumerTech,
+    ),
+    Product(
+      id: 'power_core',
+      name: 'Power Core',
+      description: 'High-output lithium-buffered industrial energy core',
+      sellPrice: 490.0,
+      emoji: '⚡',
+      requiredMaterials: {
+        'storage_cell': 2,
+        'copper_coils': 2,
+        'lithium': 3,
+      },
+      productionTimeSeconds: 40.0,
+      baseShippingTimeSeconds: 15.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.cleanEnergy,
+    ),
+    Product(
+      id: 'neural_chip',
+      name: 'Neural Chip',
+      description: 'Cleanroom-etched AI co-processor for flagship devices',
+      sellPrice: 680.0,
+      emoji: '🧠',
+      requiredMaterials: {
+        'processor': 1,
+        'silicon_wafer': 2,
+        'carbon_composite': 1,
+      },
+      productionTimeSeconds: 48.0,
+      baseShippingTimeSeconds: 18.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.consumerTech,
+    ),
+    Product(
+      id: 'carbon_chassis',
+      name: 'Carbon Chassis',
+      description: 'Ultra-lightweight aerospace carbon-composite structural frame',
+      sellPrice: 580.0,
+      emoji: '🛡️',
+      requiredMaterials: {
+        'chassis_alloy': 1,
+        'carbon_composite': 3,
+        'metal_enclosure': 1,
+      },
+      productionTimeSeconds: 44.0,
+      baseShippingTimeSeconds: 16.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.robotics,
+    ),
+
+    // Tier 4 Robotics Flagship Retail
+    Product(
+      id: 'autonomous_delivery_bot',
+      name: 'Autonomous Delivery Bot',
+      description: 'Self-navigating commercial courier robot with carbon chassis and AI core',
+      sellPrice: 1650.0,
+      emoji: '🤖',
+      requiredMaterials: {
+        'actuator_assembly': 2,
+        'carbon_chassis': 1,
+        'neural_chip': 1,
+        'power_core': 1,
+        'box': 4,
+      },
+      productionTimeSeconds: 125.0,
+      baseShippingTimeSeconds: 48.0,
+      levelId: ProductLevel.retail,
+      industryBranch: IndustryBranch.robotics,
+    ),
+
+    // =========================================================================
+    // Tier 5: Quantum & Orbital Flagship Line
     // =========================================================================
     Product(
       id: 'quantum_processor',
@@ -615,14 +751,13 @@ class GameData {
       emoji: '💠',
       requiredMaterials: {
         'microcontroller': 2,
-        'silicon_wafer': 2,
-        'advanced_metals': 3,
+        'neural_chip': 1,
+        'carbon_composite': 2,
       },
       productionTimeSeconds: 24.0,
       baseShippingTimeSeconds: 10.0,
       levelId: ProductLevel.intermediate,
       industryBranch: IndustryBranch.consumerTech,
-      isPrototype: true,
     ),
 
     Product(
@@ -633,14 +768,13 @@ class GameData {
       emoji: '⚛️',
       requiredMaterials: {
         'quantum_processor': 1,
-        'storage_cell': 3,
-        'copper_coils': 2,
+        'power_core': 2,
+        'lithium': 4,
       },
       productionTimeSeconds: 32.0,
       baseShippingTimeSeconds: 14.0,
       levelId: ProductLevel.complex,
       industryBranch: IndustryBranch.cleanEnergy,
-      isPrototype: true,
     ),
 
     Product(
@@ -652,7 +786,7 @@ class GameData {
       requiredMaterials: {
         'quantum_processor': 1,
         'quantum_core': 1,
-        'chassis_alloy': 2,
+        'carbon_chassis': 2,
         'solar_panel': 2,
         'box': 5,
       },
@@ -660,7 +794,131 @@ class GameData {
       baseShippingTimeSeconds: 25.0,
       levelId: ProductLevel.retail,
       industryBranch: IndustryBranch.robotics,
-      isPrototype: true,
+    ),
+
+    // =========================================================================
+    // Macro Project Assembly Parts (Non-Retail, Nested Across Phases 1-4)
+    // =========================================================================
+    Product(
+      id: 'modular_frame',
+      name: 'Modular Frame',
+      description: 'Standardized structural assembly frame for Phase 1 & 2 Project expansion',
+      sellPrice: 0.0,
+      emoji: '🏗️',
+      requiredMaterials: {
+        'metal_enclosure': 2,
+        'gears': 4,
+        'wires': 2,
+        'box': 1,
+      },
+      productionTimeSeconds: 14.0,
+      baseShippingTimeSeconds: 5.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.robotics,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'power_harness',
+      name: 'Power Harness',
+      description: 'Heavy-gauge power distribution harness for Phase 1 & 2 Project expansion',
+      sellPrice: 0.0,
+      emoji: '🔋',
+      requiredMaterials: {
+        'circuits': 2,
+        'copper_coils': 3,
+        'battery': 1,
+      },
+      productionTimeSeconds: 16.0,
+      baseShippingTimeSeconds: 5.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.cleanEnergy,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'control_unit',
+      name: 'Control Unit',
+      description: 'Precision telemetry and motion controller (nests Modular Frame)',
+      sellPrice: 0.0,
+      emoji: '🎛️',
+      requiredMaterials: {
+        'modular_frame': 1,
+        'processor': 1,
+        'sensor_suite': 1,
+      },
+      productionTimeSeconds: 30.0,
+      baseShippingTimeSeconds: 10.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.consumerTech,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'thermal_cell',
+      name: 'Thermal Cell',
+      description: 'High-capacity thermal regulation cell (nests Power Harness)',
+      sellPrice: 0.0,
+      emoji: '🌡️',
+      requiredMaterials: {
+        'power_harness': 1,
+        'smart_grid_module': 1,
+        'lithium': 2,
+      },
+      productionTimeSeconds: 32.0,
+      baseShippingTimeSeconds: 10.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.cleanEnergy,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'autonomous_core',
+      name: 'Autonomous Core',
+      description: 'Self-regulating robotics command module (nests Control Unit)',
+      sellPrice: 0.0,
+      emoji: '🤖',
+      requiredMaterials: {
+        'control_unit': 1,
+        'actuator_assembly': 1,
+        'neural_chip': 1,
+      },
+      productionTimeSeconds: 45.0,
+      baseShippingTimeSeconds: 15.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.robotics,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'fusion_array',
+      name: 'Fusion Array',
+      description: 'High-energy cleanroom containment array (nests Thermal Cell)',
+      sellPrice: 0.0,
+      emoji: '☀️',
+      requiredMaterials: {
+        'thermal_cell': 1,
+        'power_core': 1,
+        'carbon_chassis': 1,
+      },
+      productionTimeSeconds: 48.0,
+      baseShippingTimeSeconds: 15.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.cleanEnergy,
+      isProjectPart: true,
+    ),
+    Product(
+      id: 'orbital_relay',
+      name: 'Orbital Relay',
+      description: 'Final Phase 4 orbital megastructure transceiver (nests Phase 3 & Tier 5 parts)',
+      sellPrice: 0.0,
+      emoji: '🛰️',
+      requiredMaterials: {
+        'autonomous_core': 1,
+        'fusion_array': 1,
+        'quantum_processor': 1,
+        'quantum_core': 1,
+      },
+      productionTimeSeconds: 65.0,
+      baseShippingTimeSeconds: 20.0,
+      levelId: ProductLevel.complex,
+      industryBranch: IndustryBranch.consumerTech,
+      isProjectPart: true,
     ),
   ];
 
@@ -779,7 +1037,7 @@ class GameData {
     }
   }
 
-  // Factory Tiers configuration (Phase 1)
+  // Factory Tiers configuration (5 Tiers + Macro Project Phases)
   static const List<FactoryTier> factoryTiers = [
     FactoryTier(
       tierNumber: 1,
@@ -790,11 +1048,13 @@ class GameData {
       autoBuyCapacityLimit: 25,
       machineLimit: 10,
       throughputLimit: 5,
+      baseContractSlots: 0,
+      contractRefillSeconds: 0,
       perkHighlights: [
         'Manual crafting of basic components',
         'Auto-buy capacity up to 25 units',
         'Tier 1 Auto-build supported',
-        'Machine throughput upgrade limit: Level 5',
+        'Complete HUB Milestones to earn Milestone Points',
       ],
       allowedProductLevels: {
         ProductLevel.material,
@@ -804,7 +1064,7 @@ class GameData {
     FactoryTier(
       tierNumber: 2,
       name: 'Light Assembly Facility',
-      description: 'Commercial facility with intermediate sub-assemblies',
+      description: 'Commercial facility with intermediate sub-assemblies & B2B contracts',
       emoji: '🏭',
       upgradeCost: 2500.0,
       requiredShippedProducts: {
@@ -814,38 +1074,40 @@ class GameData {
       autoBuyCapacityLimit: 50,
       machineLimit: 20,
       throughputLimit: 10,
+      baseContractSlots: 1,
+      contractRefillSeconds: 180,
+      phaseGateNumber: 1,
       perkHighlights: [
-        'Unlocks Intermediate Parts (Displays, Processors, Motors, Inverters)',
-        'Unlocks entry Retail items (Speaker, Power Bank, Wall Clock, Cleaning Drone)',
-        'Auto-buy capacity increased to 50 units',
-        'Machine throughput upgrade limit raised to Level 10',
+        'Unlocks Intermediate Parts & entry Retail items',
+        'Unlocks B2B Corporate Contracts (1 slot, 3m refill)',
+        'Unlocks Phase 1 Project Assembly (Modular Frame & Power Harness)',
+        'Auto-buy capacity up to 50 units',
       ],
       allowedProductLevels: {
         ProductLevel.material,
         ProductLevel.basicParts,
         ProductLevel.intermediate,
+        ProductLevel.complex,
         ProductLevel.retail,
       },
     ),
     FactoryTier(
       tierNumber: 3,
       name: 'Precision Tech Plant',
-      description: 'High-precision manufacturing with cleanroom assembly',
+      description: 'High-precision clean assembly with Lithium & Complex modules',
       emoji: '🔬',
       upgradeCost: 25000.0,
-      requiredShippedProducts: {
-        'speaker': 25,
-        'battery': 20,
-      },
       autoBuyCapacityLimit: 100,
       machineLimit: 30,
       throughputLimit: 15,
+      baseContractSlots: 3,
+      contractRefillSeconds: 120,
+      phaseGateNumber: 2,
       perkHighlights: [
-        'Unlocks Complex Parts (Camera Modules)',
-        'Unlocks advanced Retail items (Cameras, Solar Panels, Powerwalls, Robotic Arms)',
-        'Tier 2 Auto-build supported',
-        'Auto-buy capacity increased to 100 units',
-        'Machine throughput upgrade limit raised to Level 15',
+        'Unlocks Lithium & Tier 3 Complex cross-branch parts',
+        'Expands B2B Contracts to 3 slots (2m refill)',
+        'Unlocks Phase 2 Project Assembly & IPO eligibility',
+        'Auto-buy capacity up to 100 units',
       ],
       allowedProductLevels: {
         ProductLevel.material,
@@ -858,22 +1120,46 @@ class GameData {
     FactoryTier(
       tierNumber: 4,
       name: 'Megafactory Cleanroom',
-      description: 'State-of-the-art enterprise flagship production line',
+      description: 'Enterprise flagship production with Carbon Composite & AI robotics',
       emoji: '🚀',
-      upgradeCost: 150000.0,
-      requiredShippedProducts: {
-        'smartphone': 50,
-        'solar_panel': 30,
-      },
+      upgradeCost: 250000.0,
       autoBuyCapacityLimit: 250,
       machineLimit: 40,
       throughputLimit: 20,
+      baseContractSlots: 5,
+      contractRefillSeconds: 60,
+      phaseGateNumber: 3,
       perkHighlights: [
-        'Unlocks Flagship Retail items (Smartphone, Wind Turbine Generator)',
-        'Tier 3 Auto-build supported',
-        'Retail Auto-build supported',
-        'Auto-buy capacity increased to 250 units',
-        'Maximum automation throughput (Level 20)',
+        'Unlocks Carbon Composite & Flagship Retail (Smartphone, Delivery Bot, Wind Turbine)',
+        'Expands B2B Contracts to 5 slots (1m refill)',
+        'Unlocks Phase 3 Project Assembly (Autonomous Core & Fusion Array)',
+        'Auto-buy capacity up to 250 units',
+      ],
+      allowedProductLevels: {
+        ProductLevel.material,
+        ProductLevel.basicParts,
+        ProductLevel.intermediate,
+        ProductLevel.complex,
+        ProductLevel.retail,
+      },
+    ),
+    FactoryTier(
+      tierNumber: 5,
+      name: 'Orbital & Quantum Foundry',
+      description: 'Endgame quantum computing, zero-point energy, and orbital manufacturing',
+      emoji: '🛰️',
+      upgradeCost: 2500000.0,
+      autoBuyCapacityLimit: 500,
+      machineLimit: 60,
+      throughputLimit: 30,
+      baseContractSlots: 6,
+      contractRefillSeconds: 30,
+      phaseGateNumber: 4,
+      perkHighlights: [
+        'Unlocks Quantum Processor, Quantum Core & Orbital Satellite',
+        'Expands B2B Contracts to 6 slots (30s refill)',
+        'Unlocks Phase 4 Endgame Launch (Orbital Relay)',
+        'Maximum base automation & throughput',
       ],
       allowedProductLevels: {
         ProductLevel.material,
@@ -910,7 +1196,7 @@ class GameData {
           'Apex supplies worldwide network communications and seeks bulk consumer electronic units.',
       emoji: '📡',
       primaryColorHex: 0xFF00E5FF,
-      discountMaterialIds: ['plastic', 'advanced_metals'],
+      discountMaterialIds: ['plastic', 'advanced_metals', 'carbon_composite'],
       demandedProductIds: [
         'wires',
         'circuits',
@@ -921,6 +1207,9 @@ class GameData {
         'speaker',
         'silicon_wafer',
         'microcontroller',
+        'sensor_suite',
+        'neural_chip',
+        'quantum_processor',
       ],
     ),
     CorporateClient(
@@ -931,7 +1220,7 @@ class GameData {
           'Solaria leads the transition to sustainable energy, contracting for battery units and solar hardware.',
       emoji: '☀️',
       primaryColorHex: 0xFFFFB300,
-      discountMaterialIds: ['glass', 'basic_metals'],
+      discountMaterialIds: ['glass', 'basic_metals', 'lithium'],
       demandedProductIds: [
         'battery',
         'solar_cells',
@@ -941,6 +1230,9 @@ class GameData {
         'storage_cell',
         'home_powerwall',
         'wind_turbine_generator',
+        'smart_grid_module',
+        'power_core',
+        'quantum_core',
       ],
     ),
     CorporateClient(
@@ -951,7 +1243,7 @@ class GameData {
           'Nova engineers cutting-edge robotics and requires precision sensors, gears, and smart actuators.',
       emoji: '🤖',
       primaryColorHex: 0xFFB388FF,
-      discountMaterialIds: ['basic_metals', 'cardboard'],
+      discountMaterialIds: ['basic_metals', 'cardboard', 'carbon_composite'],
       demandedProductIds: [
         'gears',
         'gear_mechanism',
@@ -964,6 +1256,10 @@ class GameData {
         'chassis_alloy',
         'cleaning_drone',
         'robotic_arm',
+        'actuator_assembly',
+        'carbon_chassis',
+        'autonomous_delivery_bot',
+        'orbital_satellite',
       ],
     ),
   ];
@@ -1065,176 +1361,444 @@ class GameData {
     }
   }
 
-  // Phase 4: Technology Tree Definitions
-  static const List<TechNode> technologies = [
-    TechNode(
-      id: 'material_science',
-      name: 'Material Science',
-      description:
-          'Quantum alloy bonding and molecular replication to duplicate manufactured outputs.',
-      emoji: '🧬',
-      branch: TechBranch.materialScience,
-      levels: [
-        TechLevelInfo(
-          level: 1,
-          title: 'Molecular Recycling',
-          description:
-              '5% chance to duplicate an assembled product without consuming input materials.',
-          rpCost: 50,
-          requiredFactoryTier: 1,
-          perkValue: 0.05,
-        ),
-        TechLevelInfo(
-          level: 2,
-          title: 'Catalytic Synthesis',
-          description:
-              '10% chance to duplicate an assembled product without consuming input materials.',
-          rpCost: 150,
-          requiredFactoryTier: 2,
-          perkValue: 0.10,
-        ),
-        TechLevelInfo(
-          level: 3,
-          title: 'Zero-Point Replicator',
-          description:
-              '15% chance to duplicate an assembled product without consuming input materials.',
-          rpCost: 400,
-          requiredFactoryTier: 3,
-          perkValue: 0.15,
-        ),
-      ],
+  // =========================================================================
+  // HUB Milestones (3 selectable milestones per Tier -> +1 MP each)
+  // =========================================================================
+  static const List<HubMilestone> hubMilestones = [
+    // Tier 1
+    HubMilestone(
+      id: 't1_packaging',
+      tierNumber: 1,
+      title: 'Packaging Line',
+      description: 'Deliver foundational shipping boxes to establish warehouse flow.',
+      requiredItems: {'box': 15},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
     ),
-    TechNode(
-      id: 'factory_overclocking',
-      name: 'Factory Overclocking',
-      description:
-          'Supercharge machine servos for accelerated production with periodic maintenance checkups.',
-      emoji: '⚡',
-      branch: TechBranch.factoryOverclocking,
-      levels: [
-        TechLevelInfo(
-          level: 1,
-          title: 'Tuned Actuators',
-          description: 'Permanently accelerates production speeds by +15%.',
-          rpCost: 75,
-          requiredFactoryTier: 1,
-          perkValue: 1.15,
-        ),
-        TechLevelInfo(
-          level: 2,
-          title: 'Coolant Overdrive',
-          description:
-              'Accelerates production speeds by +25%. Unlocks Overclock toggle in R&D Lab.',
-          rpCost: 200,
-          requiredFactoryTier: 2,
-          perkValue: 1.25,
-        ),
-        TechLevelInfo(
-          level: 3,
-          title: 'Plasma Turbocharging',
-          description:
-              'Accelerates production speeds by +40% with heavy-duty thermal insulation.',
-          rpCost: 500,
-          requiredFactoryTier: 3,
-          perkValue: 1.40,
-        ),
-      ],
+    HubMilestone(
+      id: 't1_wiring',
+      tierNumber: 1,
+      title: 'Basic Wiring',
+      description: 'Supply insulated copper wires and circuits for starter automation.',
+      requiredItems: {'wires': 10, 'circuits': 5},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
     ),
-    TechNode(
-      id: 'logistics_optimization',
-      name: 'Logistics Optimization',
-      description:
-          'Autonomous freight scheduling and quantum dispatch algorithms for lightning shipping.',
-      emoji: '🚀',
-      branch: TechBranch.logisticsOptimization,
-      levels: [
-        TechLevelInfo(
-          level: 1,
-          title: 'Priority Dispatch',
-          description:
-              'Shipping transit times reduced by 15% across all shipments.',
-          rpCost: 60,
-          requiredFactoryTier: 1,
-          perkValue: 1.15,
-        ),
-        TechLevelInfo(
-          level: 2,
-          title: 'Dynamic Courier Fast-Track',
-          description:
-              'Shipping transit times reduced by 30% + corporate contracts receive extra 25% transit speed.',
-          rpCost: 175,
-          requiredFactoryTier: 2,
-          perkValue: 1.30,
-        ),
-        TechLevelInfo(
-          level: 3,
-          title: 'Quantum Hyperlane Logistics',
-          description:
-              'Shipping transit times reduced by 40% + corporate fast-track + 1 extra concurrent dispatch slot.',
-          rpCost: 450,
-          requiredFactoryTier: 3,
-          perkValue: 1.40,
-        ),
-      ],
+    HubMilestone(
+      id: 't1_precision_parts',
+      tierNumber: 1,
+      title: 'Starter Mechanics',
+      description: 'Produce mechanical gears and coils to prepare for assembly.',
+      requiredItems: {'gears': 12, 'copper_coils': 8},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+
+    // Tier 2
+    HubMilestone(
+      id: 't2_logistics',
+      tierNumber: 2,
+      title: 'Commercial Logistics',
+      description: 'Supply enclosures and clocks to qualify for regional B2B freight.',
+      requiredItems: {'metal_enclosure': 15, 'wall_clock': 8},
+      cashCost: 1500.0,
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't2_electronics_hub',
+      tierNumber: 2,
+      title: 'Electronics Assembly',
+      description: 'Deliver displays and speakers to validate intermediate lines.',
+      requiredItems: {'display_screen': 10, 'speaker': 10},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't2_power_prep',
+      tierNumber: 2,
+      title: 'Portable Power Prep',
+      description: 'Deliver batteries and power banks for energy sector certification.',
+      requiredItems: {'battery': 15, 'power_bank': 8},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+
+    // Tier 3
+    HubMilestone(
+      id: 't3_robotics_wing',
+      tierNumber: 3,
+      title: 'Precision Robotics Wing',
+      description: 'Deliver actuator assemblies and cleaning drones for heavy automation.',
+      requiredItems: {'actuator_assembly': 10, 'cleaning_drone': 8},
+      cashCost: 15000.0,
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't3_clean_grid',
+      tierNumber: 3,
+      title: 'Smart Grid Integration',
+      description: 'Deliver smart grid modules and solar panels for grid certification.',
+      requiredItems: {'smart_grid_module': 10, 'solar_panel': 10},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't3_optics_telemetry',
+      tierNumber: 3,
+      title: 'Optics & Telemetry',
+      description: 'Deliver camera modules and sensor suites for precision QC.',
+      requiredItems: {'camera_module': 8, 'sensor_suite': 8},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+
+    // Tier 4
+    HubMilestone(
+      id: 't4_flagship_consumer',
+      tierNumber: 4,
+      title: 'Flagship Cleanroom',
+      description: 'Deliver neural chips and smartphones at cleanroom standards.',
+      requiredItems: {'neural_chip': 12, 'smartphone': 15},
+      cashCost: 100000.0,
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't4_flagship_robotics',
+      tierNumber: 4,
+      title: 'Autonomous Fleet Line',
+      description: 'Deliver carbon chassis and delivery bots for autonomous logistics.',
+      requiredItems: {'carbon_chassis': 12, 'autonomous_delivery_bot': 10},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't4_flagship_energy',
+      tierNumber: 4,
+      title: 'Utility Clean Energy',
+      description: 'Deliver power cores and wind turbines for utility-scale power.',
+      requiredItems: {'power_core': 12, 'wind_turbine_generator': 10},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+
+    // Tier 5
+    HubMilestone(
+      id: 't5_quantum_compute',
+      tierNumber: 5,
+      title: 'Quantum Computing',
+      description: 'Deliver superconducting quantum processors.',
+      requiredItems: {'quantum_processor': 15},
+      cashCost: 500000.0,
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't5_zero_point',
+      tierNumber: 5,
+      title: 'Zero-Point Confinement',
+      description: 'Deliver stabilized quantum cores.',
+      requiredItems: {'quantum_core': 10},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
+    ),
+    HubMilestone(
+      id: 't5_orbital_network',
+      tierNumber: 5,
+      title: 'Orbital Network',
+      description: 'Deliver orbital satellites for global telemetry.',
+      requiredItems: {'orbital_satellite': 6},
+      mpReward: 1,
+      unlockSummary: '+1 Milestone Point',
     ),
   ];
 
-  static TechNode? getTechnology(String techId) {
+  static List<HubMilestone> getMilestonesForTier(int tierNumber) {
+    return hubMilestones.where((m) => m.tierNumber == tierNumber).toList();
+  }
+
+  // =========================================================================
+  // Macro Project Phases (Non-Retail Project Assembly Gates -> +3 MP each)
+  // =========================================================================
+  static const List<ProjectPhase> projectPhases = [
+    ProjectPhase(
+      phaseNumber: 1,
+      targetTierNumber: 3,
+      title: 'Phase 1: Precision Expansion',
+      description: 'Assemble non-retail structural frames and power harnesses to unlock Tier 3 Precision Tech Plant.',
+      requiredProjectParts: {
+        'modular_frame': 30,
+        'power_harness': 20,
+      },
+      cashCost: 25000.0,
+      mpReward: 3,
+    ),
+    ProjectPhase(
+      phaseNumber: 2,
+      targetTierNumber: 4,
+      title: 'Phase 2: Cleanroom Infrastructure',
+      description: 'Upgrade Phase 1 assemblies into Control Units and Thermal Cells to unlock Tier 4 Megafactory & IPO.',
+      requiredProjectParts: {
+        'modular_frame': 60,
+        'control_unit': 25,
+        'thermal_cell': 20,
+      },
+      cashCost: 250000.0,
+      mpReward: 3,
+    ),
+    ProjectPhase(
+      phaseNumber: 3,
+      targetTierNumber: 5,
+      title: 'Phase 3: Orbital Foundry Prep',
+      description: 'Combine Phase 2 modules into Autonomous Cores and Fusion Arrays to unlock Tier 5 Orbital Foundry.',
+      requiredProjectParts: {
+        'control_unit': 50,
+        'autonomous_core': 25,
+        'fusion_array': 20,
+      },
+      cashCost: 2500000.0,
+      mpReward: 3,
+    ),
+    ProjectPhase(
+      phaseNumber: 4,
+      targetTierNumber: 5,
+      title: 'Phase 4: Orbital Megastructure Launch',
+      description: 'Complete the ultimate cross-branch Orbital Relay assembly for Conglomerate Mastery.',
+      requiredProjectParts: {
+        'autonomous_core': 40,
+        'fusion_array': 30,
+        'orbital_relay': 15,
+      },
+      cashCost: 10000000.0,
+      mpReward: 3,
+    ),
+  ];
+
+  static ProjectPhase? getProjectPhase(int phaseNumber) {
     try {
-      return technologies.firstWhere((t) => t.id == techId);
+      return projectPhases.firstWhere((p) => p.phaseNumber == phaseNumber);
     } catch (_) {
       return null;
     }
   }
 
-  // Phase 4: Product Research Point Valuations (Deconstruction Yield)
-  static const Map<String, int> productResearchPoints = {
-    // Basic Parts
-    'box': 1,
-    'wires': 2,
-    'gears': 3,
-    'copper_coils': 2,
-    'silicon_wafer': 4,
-    'sound_driver': 4,
-    'lens': 3,
+  // =========================================================================
+  // Milestone Upgrade Tree (Single-Currency MP, 3 Paths, No Negative Penalties)
+  // =========================================================================
+  static const List<UpgradeNode> upgradeNodes = [
+    // --- Branch 1: OEM Parts Supplier ---
+    UpgradeNode(
+      id: 'high_speed_stamping',
+      name: 'High-Speed Stamping',
+      description: 'Basic & Intermediate Auto-Build machines enqueue extra units per tick.',
+      emoji: '⚡',
+      branch: UpgradeBranch.oemParts,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 1, 2],
+      requiredTier: 1,
+      effectValues: [2.0, 4.0, 6.0],
+      levelDescriptions: [
+        '+2 extra Basic/Intermediate builds per tick',
+        '+4 extra Basic/Intermediate builds per tick',
+        '+6 extra Basic/Intermediate builds per tick',
+      ],
+    ),
+    UpgradeNode(
+      id: 'lean_scrap_recovery',
+      name: 'Lean Scrap Recovery',
+      description: 'Chance to refund raw materials when crafting Basic or Intermediate parts.',
+      emoji: '♻️',
+      branch: UpgradeBranch.oemParts,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['high_speed_stamping'],
+      effectValues: [0.10, 0.18, 0.25],
+      levelDescriptions: [
+        '10% material refund on Basic/Intermediate crafts',
+        '18% material refund on Basic/Intermediate crafts',
+        '25% material refund on Basic/Intermediate crafts',
+      ],
+    ),
+    UpgradeNode(
+      id: 'oem_bulk_contracts',
+      name: 'OEM Bulk Contracts',
+      description: 'Boosts Manufacturing B2B contract cash payouts for parts suppliers.',
+      emoji: '📦',
+      branch: UpgradeBranch.oemParts,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['high_speed_stamping'],
+      effectValues: [1.35, 1.65, 2.0],
+      levelDescriptions: [
+        '+35% Manufacturing B2B contract payouts',
+        '+65% Manufacturing B2B contract payouts',
+        '+100% Manufacturing B2B contract payouts',
+      ],
+    ),
+    UpgradeNode(
+      id: 'compact_palletizing',
+      name: 'Compact Palletizing',
+      description: 'Reduces Fleet payload footprint for Basic & Intermediate parts.',
+      emoji: '🚚',
+      branch: UpgradeBranch.oemParts,
+      maxLevel: 2,
+      mpCostPerLevel: [1, 2],
+      requiredTier: 3,
+      prerequisiteIds: ['lean_scrap_recovery'],
+      effectValues: [0.75, 0.50],
+      levelDescriptions: [
+        'Parts use 25% less fleet payload capacity',
+        'Parts use 50% less fleet payload capacity',
+      ],
+    ),
 
-    // Intermediate Parts
-    'circuits': 6,
-    'enclosure_plastic': 5,
-    'metal_enclosure': 7,
-    'display_screen': 8,
-    'processor': 10,
-    'image_sensor': 9,
-    'gear_mechanism': 8,
-    'servo_motor': 9,
-    'microcontroller': 14,
-    'chassis_alloy': 8,
-    'inverter_unit': 12,
-    'storage_cell': 15,
+    // --- Branch 2: Core Factory & Caps (All-Rounder Trunk) ---
+    UpgradeNode(
+      id: 'factory_expansion',
+      name: 'Factory Floor Expansion',
+      description: 'Raises Auto-Buy capacity limits and maximum machine ownership caps.',
+      emoji: '🏭',
+      branch: UpgradeBranch.coreFactory,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 1, 2],
+      requiredTier: 1,
+      effectValues: [1.0, 2.0, 3.0],
+      levelDescriptions: [
+        '+5 machine cap & +25 Auto-Buy capacity',
+        '+10 machine cap & +60 Auto-Buy capacity',
+        '+20 machine cap & +120 Auto-Buy capacity',
+      ],
+    ),
+    UpgradeNode(
+      id: 'throughput_overdrive',
+      name: 'Throughput Overdrive',
+      description: 'Raises machine throughput upgrade ceilings and global production speed.',
+      emoji: '🚀',
+      branch: UpgradeBranch.coreFactory,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['factory_expansion'],
+      effectValues: [1.15, 1.30, 1.50],
+      levelDescriptions: [
+        '+5 throughput cap & +15% global build speed',
+        '+10 throughput cap & +30% global build speed',
+        '+15 throughput cap & +50% global build speed',
+      ],
+    ),
+    UpgradeNode(
+      id: 'b2b_dispatch_desk',
+      name: 'B2B Dispatch Desk',
+      description: 'Adds extra concurrent B2B contract slots and speeds up contract regeneration.',
+      emoji: '📋',
+      branch: UpgradeBranch.coreFactory,
+      maxLevel: 2,
+      mpCostPerLevel: [1, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['factory_expansion'],
+      effectValues: [1.0, 2.0],
+      levelDescriptions: [
+        '+1 B2B contract slot & -20% refill cooldown',
+        '+2 B2B contract slots & -40% refill cooldown',
+      ],
+    ),
+    UpgradeNode(
+      id: 'vertical_integration',
+      name: 'Vertical Integration',
+      description: 'All-Rounder synergy: boosts global build speed & sales when investing in both OEM & Retail.',
+      emoji: '🔗',
+      branch: UpgradeBranch.coreFactory,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 3,
+      prerequisiteIds: ['throughput_overdrive'],
+      effectValues: [0.06, 0.12, 0.20],
+      levelDescriptions: [
+        '+6% global speed & revenue per shared OEM/Retail rank',
+        '+12% global speed & revenue per shared OEM/Retail rank',
+        '+20% global speed & revenue per shared OEM/Retail rank',
+      ],
+    ),
 
-    // Complex Parts & Retail
-    'camera_module': 16,
-    'battery': 12,
-    'solar_cells': 10,
-    'speaker': 20,
-    'power_bank': 28,
-    'wall_clock': 24,
-    'toy_robot': 30,
-    'camera': 45,
-    'cleaning_drone': 45,
-    'solar_panel': 55,
-    'home_powerwall': 90,
-    'robotic_arm': 130,
-    'smartphone': 180,
-    'wind_turbine_generator': 250,
-    // Phase 5: Prototypes
-    'quantum_processor': 120,
-    'quantum_core': 260,
-    'orbital_satellite': 600,
-  };
+    // --- Branch 3: Flagship Retail Brand ---
+    UpgradeNode(
+      id: 'brand_equity',
+      name: 'Brand Equity',
+      description: 'Increases Retail product sell prices and Storefront Auto-Sell margins.',
+      emoji: '💎',
+      branch: UpgradeBranch.retailBrand,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 1, 2],
+      requiredTier: 1,
+      effectValues: [1.20, 1.40, 1.65],
+      levelDescriptions: [
+        '+20% Retail sell value',
+        '+40% Retail sell value',
+        '+65% Retail sell value',
+      ],
+    ),
+    UpgradeNode(
+      id: 'jit_assembly',
+      name: 'Just-In-Time Assembly',
+      description: 'Chance for Retail crafting to conserve input components.',
+      emoji: '🧩',
+      branch: UpgradeBranch.retailBrand,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['brand_equity'],
+      effectValues: [0.12, 0.20, 0.30],
+      levelDescriptions: [
+        '12% chance Retail craft saves an ingredient',
+        '20% chance Retail craft saves an ingredient',
+        '30% chance Retail craft saves an ingredient',
+      ],
+    ),
+    UpgradeNode(
+      id: 'express_finishing',
+      name: 'Express Finishing',
+      description: 'Accelerates Retail product assembly and shipping speed.',
+      emoji: '⏱️',
+      branch: UpgradeBranch.retailBrand,
+      maxLevel: 3,
+      mpCostPerLevel: [1, 2, 2],
+      requiredTier: 2,
+      prerequisiteIds: ['brand_equity'],
+      effectValues: [1.20, 1.40, 1.65],
+      levelDescriptions: [
+        '+20% Retail build & shipping speed',
+        '+40% Retail build & shipping speed',
+        '+65% Retail build & shipping speed',
+      ],
+    ),
+    UpgradeNode(
+      id: 'luxury_tenders',
+      name: 'Luxury B2B Tenders',
+      description: 'Boosts Retail B2B contract cash bounties.',
+      emoji: '🏆',
+      branch: UpgradeBranch.retailBrand,
+      maxLevel: 2,
+      mpCostPerLevel: [1, 2],
+      requiredTier: 3,
+      prerequisiteIds: ['express_finishing'],
+      effectValues: [1.25, 1.55],
+      levelDescriptions: [
+        '+25% Retail B2B contract payouts',
+        '+55% Retail B2B contract payouts',
+      ],
+    ),
+  ];
 
-  static int getResearchPointsForProduct(String productId) {
-    return productResearchPoints[productId] ?? 1;
+  static UpgradeNode? getUpgradeNode(String id) {
+    try {
+      return upgradeNodes.firstWhere((n) => n.id == id);
+    } catch (_) {
+      return null;
+    }
   }
 
   // =========================================================================

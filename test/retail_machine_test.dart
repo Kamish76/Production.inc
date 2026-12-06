@@ -138,10 +138,11 @@ void main() {
   });
 
   group('Retail Auto-Build Machine: Production Execution & Queue', () {
-    test('AutoBuildConstants contains retail product order with all 12 retail goods', () {
+    test('AutoBuildConstants contains retail product order with all 13 retail goods', () {
       final retailOrder = AutoBuildConstants.productOrderByTier['retail'];
       expect(retailOrder, isNotNull);
-      expect(retailOrder!.length, 12);
+      expect(retailOrder!.length, 13);
+      expect(retailOrder.contains('autonomous_delivery_bot'), isTrue);
       expect(retailOrder.first, 'speaker');
       expect(retailOrder.contains('speaker'), isTrue);
       expect(retailOrder.contains('wall_clock'), isTrue);

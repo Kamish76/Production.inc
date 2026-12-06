@@ -8,3 +8,6 @@
 - **Single Remote Branch:** `main` is the sole branch on `origin`. Never open PRs or push feature branches to `origin`.
 - **Local Feature Branches:** Start each new chat, task, or plan on a local feature branch off `main` (`git checkout -b <type>/<short-slug>`).
 - **Wrapup Auto-Merge (Keep Local Branch):** On `/wrapup`, switch to `main`, merge the feature branch with `git merge --no-ff <branch>`, **do not delete the local feature branch** (keep local branch pointers for history), and push `origin main`.
+
+## Web Testing & Preview (Chrome)
+- **Fixed Web Port (`8080`):** Whenever launching Flutter on Web/Chrome for testing or UI/`impeccable` review, always pass `--web-port 8080` (e.g., `flutter run -d chrome --web-port 8080` or `./run_web.sh`) so `SharedPreferences` (`localStorage`) persists across sessions.

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'dart:async';
 import '../services/production_game_service.dart';
+import '../services/product_unlock_service.dart';
 import '../utils/responsive_utils.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/financial_status_display.dart';
@@ -14,6 +15,9 @@ class BuyMaterialsScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return Consumer<ProductionGameService>(
       builder: (context, gameService, child) {
+        final unlockedMaterials = gameService.allMaterials
+            .where((m) => ProductUnlockService.isMaterialUnlocked(m.id, gameService.state))
+            .toList();
         return Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
@@ -47,9 +51,9 @@ class BuyMaterialsScreen extends StatelessWidget {
                   child: ResponsiveUtils.isCompact(context)
                       ? ListView.builder(
                           padding: const EdgeInsets.all(8),
-                          itemCount: gameService.allMaterials.length,
+                          itemCount: unlockedMaterials.length,
                           itemBuilder: (context, index) {
-                            final material = gameService.allMaterials[index];
+                            final material = unlockedMaterials[index];
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 6),
                               child: ItemCard(
@@ -74,7 +78,7 @@ class BuyMaterialsScreen extends StatelessWidget {
                                   child: Wrap(
                                     spacing: gap,
                                     runSpacing: gap,
-                                    children: gameService.allMaterials
+                                    children: unlockedMaterials
                                         .map(
                                           (material) => SizedBox(
                                             width: cardWidth,

@@ -913,27 +913,6 @@ void main() {
       await sqflite.databaseFactory.deleteDatabase(fullPath);
     });
 
-    test('Maintenance wear semantics: Reset wear sets health to 1.0 (0% wear), critical wear sets health to 0.0', () {
-      final gameService = ProductionGameService(testMode: true);
-
-      // Initially 1.0 (100% health / 0% wear)
-      expect(gameService.state.maintenanceWear, equals(1.0));
-
-      // Set to critical wear (0.0)
-      gameService.devSetMaintenanceWear(0.0);
-      expect(gameService.state.maintenanceWear, equals(0.0));
-
-      // Cannot engage overclock at critical wear
-      final overclockEngaged = gameService.toggleOverclock(true);
-      expect(overclockEngaged, isFalse);
-
-      // Reset to 0% wear (1.0 health)
-      gameService.devSetMaintenanceWear(1.0);
-      expect(gameService.state.maintenanceWear, equals(1.0));
-
-      gameService.dispose();
-    });
-
     test('addMoney and unlockAllProductsForTesting clamp at LimitsConstants.maxMoney', () {
       final gameService = ProductionGameService(testMode: true);
 
@@ -1043,26 +1022,17 @@ void main() {
       await tester.pumpAndSettle();
       expect(gameService.state.clientReputation.values.first, greaterThanOrEqualTo(100));
 
-      // 4. Refresh Corporate Contracts
+      // 4. Refresh Corporate Contracts (at Tier 2+)
+      await gameService.setFactoryTierForDev(2);
       await tester.tap(find.textContaining('Refresh Corporate Contracts'));
       await tester.pumpAndSettle();
       expect(gameService.state.corporateContracts, isNotEmpty);
 
-      // 5. Add Research Points
-      final initialRP = gameService.state.researchPoints;
-      await tester.tap(find.textContaining('Add Research Points'));
+      // 5. Add Milestone Points
+      final initialMP = gameService.state.milestonePoints;
+      await tester.tap(find.textContaining('Add Milestone Points'));
       await tester.pumpAndSettle();
-      expect(gameService.state.researchPoints, equals(initialRP + 250));
-
-      // 6. Simulate Critical Wear (health 0.0)
-      await tester.tap(find.textContaining('Simulate Critical Wear'));
-      await tester.pumpAndSettle();
-      expect(gameService.state.maintenanceWear, equals(0.0));
-
-      // 7. Reset Maintenance Wear (health 1.0)
-      await tester.tap(find.textContaining('Reset Maintenance Wear'));
-      await tester.pumpAndSettle();
-      expect(gameService.state.maintenanceWear, equals(1.0));
+      expect(gameService.state.milestonePoints, equals(initialMP + 10));
 
       // 8. Add Golden Shares
       final initialShares = gameService.state.goldenShares;

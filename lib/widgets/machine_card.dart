@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../services/production_game_service.dart';
 import '../constants/game_constants.dart';
+import '../utils/format_utils.dart';
 
 /// Unified Machine Controls Card Widget
 ///
@@ -650,7 +651,7 @@ class MachineCard extends StatelessWidget {
                           builder: (dialogContext) => AlertDialog(
                             title: const Text('Salvage Machine'),
                             content: Text(
-                              'Salvage 1 Machine for +\$${salvageValue.toStringAsFixed(2)}?',
+                              'Salvage 1 Machine for +${formatCompactCurrency(salvageValue)}?',
                             ),
                             actions: [
                               TextButton(
@@ -813,7 +814,7 @@ class MachineCard extends StatelessWidget {
                       label: Text(
                         isMaxThroughput
                             ? 'Max Level'
-                            : 'Upgrade (\$${throughputUpgradeCost.toStringAsFixed(2)})',
+                            : 'Upgrade (${formatCompactCurrency(throughputUpgradeCost)})',
                         style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
                       ),
                       style: ElevatedButton.styleFrom(

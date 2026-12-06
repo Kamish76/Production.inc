@@ -5,11 +5,9 @@ import '../utils/responsive_utils.dart';
 import '../widgets/screen_header.dart';
 import '../widgets/factory_tier_card.dart';
 import '../widgets/tech_tree_card.dart';
-import '../widgets/deconstruction_bay_card.dart';
 import '../widgets/prestige_card.dart';
 import '../widgets/machine_card.dart';
 import '../widgets/lazy_indexed_stack.dart';
-import '../widgets/rnd_lab_beta_gate_view.dart';
 
 class ControlScreen extends StatefulWidget {
   const ControlScreen({super.key});
@@ -19,16 +17,13 @@ class ControlScreen extends StatefulWidget {
 }
 
 class _ControlScreenState extends State<ControlScreen> {
-  // Toggle between 0 (Machines), 1 (Tiers), 2 (R&D Lab), and 3 (Prestige)
+  // Toggle between 0 (Machines), 1 (Tiers), 2 (Upgrades), and 3 (Prestige)
   int _selectedSection = 0;
-  // Sub-tab for R&D Lab: 0 (Tech Tree), 1 (Deconstruction Bay)
-  int _selectedRnDTab = 0;
 
   @override
   Widget build(BuildContext context) {
     final gameService = Provider.of<ProductionGameService>(context);
     final canIPO = gameService.state.canInitiateIPO;
-    final isRnDUnlocked = gameService.isRnDLabUnlocked;
 
     return Material(
       child: Container(
@@ -81,10 +76,10 @@ class _ControlScreenState extends State<ControlScreen> {
                       ),
                       Expanded(
                         child: _buildSectionButton(
-                          icon: Icons.science,
-                          label: 'R&D Lab',
+                          icon: Icons.account_tree_rounded,
+                          label: 'Upgrades',
                           isSelected: _selectedSection == 2,
-                          showBetaBadge: !isRnDUnlocked,
+                          showBadge: gameService.state.milestonePoints > 0,
                           onTap: () => setState(() => _selectedSection = 2),
                         ),
                       ),
@@ -109,7 +104,7 @@ class _ControlScreenState extends State<ControlScreen> {
                   builders: [
                     (ctx) => _buildMachinesSection(ctx, gameService),
                     (ctx) => _buildTiersSection(ctx, gameService),
-                    (ctx) => _buildRnDLabSection(ctx, gameService),
+                    (ctx) => _buildUpgradesSection(ctx, gameService),
                     (ctx) => _buildPrestigeSection(ctx, gameService),
                   ],
                 ),
@@ -238,23 +233,19 @@ class _ControlScreenState extends State<ControlScreen> {
     );
   }
 
-  /// Build R&D Lab Section (Phase 4)
-  Widget _buildRnDLabSection(
+  /// Build Milestone Upgrade Tree Section
+  Widget _buildUpgradesSection(
     BuildContext context,
     ProductionGameService gameService,
   ) {
-    if (!gameService.isRnDLabUnlocked) {
-      return RnDLabBetaGateView(gameService: gameService);
-    }
-
     final state = gameService.state;
+    final canRespec = state.totalSpentMilestonePoints > 0;
     return SingleChildScrollView(
-      key: const ValueKey('rnd_lab'),
+      key: const ValueKey('upgrade_tree'),
       padding: const EdgeInsets.all(20),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // R&D Lab Header Banner with RP Counter
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -265,13 +256,6 @@ class _ControlScreenState extends State<ControlScreen> {
               ),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.3)),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.purple.withValues(alpha: 0.15),
-                  blurRadius: 12,
-                  offset: const Offset(0, 4),
-                ),
-              ],
             ),
             child: Row(
               children: [
@@ -282,48 +266,24 @@ class _ControlScreenState extends State<ControlScreen> {
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.4)),
                   ),
-                  child: const Icon(Icons.science, color: Colors.purpleAccent, size: 28),
+                  child: const Icon(Icons.account_tree_rounded, color: Colors.purpleAccent, size: 28),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        children: [
-                          const Text(
-                            'R&D Department',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.purpleAccent.withValues(alpha: 0.2),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                color: Colors.purpleAccent.withValues(alpha: 0.5),
-                                width: 0.8,
-                              ),
-                            ),
-                            child: const Text(
-                              'BETA ACCESS',
-                              style: TextStyle(
-                                color: Colors.purpleAccent,
-                                fontSize: 9,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
+                      const Text(
+                        'Milestone Upgrade Tree',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Deconstruct surplus parts & research factory upgrades.',
+                        'Earn MP from HUB Milestones, Project Phases & Industry Mastery.',
                         style: TextStyle(
                           color: Colors.grey[400],
                           fontSize: 12,
@@ -333,134 +293,56 @@ class _ControlScreenState extends State<ControlScreen> {
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: Colors.purpleAccent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.6)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.bubble_chart, color: Colors.purpleAccent, size: 16),
-                      const SizedBox(width: 6),
-                      Text(
-                        '${state.researchPoints} RP',
-                        style: const TextStyle(
-                          color: Colors.purpleAccent,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: Colors.purpleAccent.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: Colors.purpleAccent.withValues(alpha: 0.6)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.stars_rounded, color: Colors.purpleAccent, size: 16),
+                          const SizedBox(width: 6),
+                          Text(
+                            '${state.milestonePoints} MP',
+                            style: const TextStyle(
+                              color: Colors.purpleAccent,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (canRespec) ...[
+                      const SizedBox(height: 6),
+                      TextButton.icon(
+                        onPressed: () => gameService.respecUpgrades(),
+                        icon: const Icon(Icons.refresh, size: 14, color: Colors.amber),
+                        label: Text(
+                          'Respec (${state.totalSpentMilestonePoints} MP)',
+                          style: const TextStyle(color: Colors.amber, fontSize: 11),
+                        ),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                       ),
                     ],
-                  ),
+                  ],
                 ),
               ],
             ),
           ),
           const SizedBox(height: 16),
-
-          // Sub-Tab Switcher (Tech Tree vs Deconstruction Bay)
-          Container(
-            padding: const EdgeInsets.all(4),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.05),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  child: _buildRnDSubTabButton(
-                    icon: Icons.account_tree_rounded,
-                    label: 'Tech Tree',
-                    badge: '${state.techLevels.values.fold(0, (a, b) => a + b)}/9',
-                    isSelected: _selectedRnDTab == 0,
-                    onTap: () => setState(() => _selectedRnDTab = 0),
-                  ),
-                ),
-                Expanded(
-                  child: _buildRnDSubTabButton(
-                    icon: Icons.recycling_rounded,
-                    label: 'Deconstruction',
-                    badge: 'Bay',
-                    isSelected: _selectedRnDTab == 1,
-                    onTap: () => setState(() => _selectedRnDTab = 1),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 16),
-
-          // Active Sub-Tab View (Lazy loaded)
-          LazyIndexedStack(
-            index: _selectedRnDTab,
-            builders: [
-              (ctx) => TechTreeCard(gameService: gameService),
-              (ctx) => DeconstructionBayCard(gameService: gameService),
-            ],
-          ),
+          TechTreeCard(gameService: gameService),
         ],
-      ),
-    );
-  }
-
-  Widget _buildRnDSubTabButton({
-    required IconData icon,
-    required String label,
-    required String badge,
-    required bool isSelected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: isSelected ? Colors.purpleAccent.withValues(alpha: 0.25) : Colors.transparent,
-          borderRadius: BorderRadius.circular(10),
-          border: isSelected ? Border.all(color: Colors.purpleAccent.withValues(alpha: 0.4)) : null,
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              icon,
-              color: isSelected ? Colors.purpleAccent : Colors.grey[400],
-              size: 18,
-            ),
-            const SizedBox(width: 8),
-            Text(
-              label,
-              style: TextStyle(
-                color: isSelected ? Colors.white : Colors.grey[400],
-                fontSize: 14,
-                fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-              ),
-            ),
-            const SizedBox(width: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: isSelected
-                    ? Colors.purpleAccent.withValues(alpha: 0.3)
-                    : Colors.white.withValues(alpha: 0.08),
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                badge,
-                style: TextStyle(
-                  color: isSelected ? Colors.purpleAccent : Colors.grey[500],
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

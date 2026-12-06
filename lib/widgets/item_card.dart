@@ -5,6 +5,7 @@ import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 import '../models/game_models.dart' as game;
 import '../models/game_data.dart' as data;
+import '../utils/format_utils.dart';
 import 'game_icon.dart';
 import 'quantity_selector_button.dart';
 
@@ -659,29 +660,40 @@ class ItemCard extends StatelessWidget {
               width: borderWidth,
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: labelColor,
-                ),
-                textAlign: TextAlign.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: labelColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    '+${formatCompactCurrency(revenue)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: subtitleColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              const SizedBox(height: 1),
-              Text(
-                '+\$${revenue.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: subtitleColor,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -970,9 +982,9 @@ class ItemCard extends StatelessWidget {
   String _getSubtitleText() {
     switch (mode) {
       case ItemCardMode.buy:
-        return '\$${_material.buyPrice.toStringAsFixed(2)} each';
+        return '${formatCompactCurrency(_material.buyPrice)} each';
       case ItemCardMode.sell:
-        return '\$${_product.sellPrice.toStringAsFixed(2)} each';
+        return '${formatCompactCurrency(_product.sellPrice)} each';
       case ItemCardMode.build:
         return '${(_product.productionTimeSeconds / 60).toStringAsFixed(1)}m';
     }

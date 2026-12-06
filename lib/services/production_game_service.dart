@@ -122,35 +122,6 @@ class ProductionGameService extends ChangeNotifier {
   bool get isTestMode => _isTestMode;
   bool get isDeveloperModeUnlocked => _isDeveloperModeUnlocked;
 
-  /// Whether the R&D Lab is unlocked (strictly via Discord beta code RNDBETA2026)
-  bool get isRnDLabUnlocked =>
-      _state.redeemedCodes.contains('RNDBETA2026');
-
-  /// Whether the player specifically redeemed the Discord beta code
-  bool get isRnDLabBetaUnlocked =>
-      _state.redeemedCodes.contains('RNDBETA2026');
-
-  /// Re-lock R&D Lab for testing or reset
-  void relockRnDLab() {
-    final updatedCodes = Set<String>.from(_state.redeemedCodes)..remove('RNDBETA2026');
-    _state = _state.copyWith(redeemedCodes: updatedCodes);
-    _persistenceService.markDirty('game_state');
-    _persistenceService.markDirty('redeemed_codes');
-    notifyListeners();
-    if (!_isTestMode) {
-      saveGame();
-    }
-  }
-
-  /// Toggle R&D Lab unlock state for dev testing
-  void toggleRnDLabLock() {
-    if (isRnDLabUnlocked) {
-      relockRnDLab();
-    } else {
-      redeemCode('RNDBETA2026');
-    }
-  }
-
   void setDeveloperModeUnlocked(bool value) {
     if (_isDeveloperModeUnlocked != value) {
       _isDeveloperModeUnlocked = value;
@@ -240,13 +211,41 @@ class ProductionGameService extends ChangeNotifier {
   int get manifestVarietyCount => _stagedManifest.length;
   int getStagedQuantity(String productId) => _stagedManifest[productId] ?? 0;
 
+  /// Effective unit sell price factoring Retail Brand & Vertical Integration upgrades
+  double _effectiveUnitSellPrice(Product product) {
+    final mult = product.levelId == ProductLevel.retail
+        ? _state.retailSellMultiplier
+        : (1.0 + _state.verticalIntegrationBonus);
+    return product.sellPrice * mult;
+  }
+
+  /// Effective fleet payload footprint factoring OEM Compact Palletizing
+  int _effectivePayloadUnits(String productId, int quantity) {
+    if (quantity <= 0) return 0;
+    final product = GameData.getProduct(productId);
+    if (product != null &&
+        (product.levelId == ProductLevel.basicParts ||
+            product.levelId == ProductLevel.intermediate)) {
+      return math.max(1, (quantity * _state.oemPayloadCompressionFactor).ceil());
+    }
+    return quantity;
+  }
+
+  int get manifestEffectivePayloadUnits {
+    int total = 0;
+    for (final entry in _stagedManifest.entries) {
+      total += _effectivePayloadUnits(entry.key, entry.value);
+    }
+    return total;
+  }
+
   double get manifestTotalRevenue {
     double total = 0.0;
     for (final entry in _stagedManifest.entries) {
-      try {
-        final product = GameData.products.firstWhere((p) => p.id == entry.key);
-        total += product.sellPrice * entry.value;
-      } catch (_) {}
+      final product = GameData.getProduct(entry.key);
+      if (product != null) {
+        total += _effectiveUnitSellPrice(product) * entry.value;
+      }
     }
     return total;
   }
@@ -583,6 +582,13 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
+      if (product.isProjectPart) {
+        if (kDebugMode) {
+          GameLogger.warning('Project Assembly parts cannot be sold: $productId');
+        }
+        return false;
+      }
+
       // Manual Build Lockout (Phase 10)
       if ((_state.autoBuildEnabled[product.levelId.name] ?? false) &&
           (_state.autoBuildMachinesOwned[product.levelId.name] ?? 0) > 0) {
@@ -748,16 +754,10 @@ class ProductionGameService extends ChangeNotifier {
         }
       }
 
-      double updatedWear = _state.maintenanceWear;
-      if (_state.isOverclockEngaged) {
-        updatedWear = math.max(0.0, updatedWear - ResearchConstants.wearPerManualBuild);
-      }
-
       _state = _state.copyWith(
         materials: newMaterials,
         products: newProducts,
         activeProductions: newProductions,
-        maintenanceWear: updatedWear,
       );
 
       // Mark relevant data as dirty for incremental save (v1.4.8)
@@ -796,6 +796,13 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
+      if (product.isProjectPart) {
+        if (kDebugMode) {
+          GameLogger.warning('Project Assembly parts cannot be sold: $productId');
+        }
+        return false;
+      }
+
       final available = _state.getProductCount(productId);
       if (available < quantity) {
         if (kDebugMode) {
@@ -813,8 +820,9 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      // Check for carrier payload capacity and single-type limit (Phase 10)
+      // Check for carrier payload capacity and single-type limit (Phase 10 + Compact Palletizing)
       final fleet = GameData.getFleetTier(_state.fleetTier);
+      final effectivePayload = _effectivePayloadUnits(productId, quantity);
       if (quantity > fleet.maxUnitsPerType) {
         if (kDebugMode) {
           GameLogger.warning(
@@ -824,10 +832,10 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      if (quantity > fleet.maxPayloadUnits) {
+      if (effectivePayload > fleet.maxPayloadUnits) {
         if (kDebugMode) {
           GameLogger.warning(
-            'Sell quantity exceeds carrier payload capacity: $quantity > ${fleet.maxPayloadUnits} (${fleet.name})',
+            'Sell quantity exceeds carrier payload capacity: $effectivePayload > ${fleet.maxPayloadUnits} (${fleet.name})',
           );
         }
         return false;
@@ -848,10 +856,8 @@ class ProductionGameService extends ChangeNotifier {
 
       double effectiveSpeedMultiplier =
           fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-      final hasActiveContract =
-          _state.corporateContracts.any((c) => c.status == ContractStatus.active || c.status == ContractStatus.shipping);
-      if (hasActiveContract && _state.hasCorporateContractFastTrack) {
-        effectiveSpeedMultiplier *= ResearchConstants.logisticsContractSpeedBonus;
+      if (product.levelId == ProductLevel.retail) {
+        effectiveSpeedMultiplier *= _state.retailSpeedMultiplier;
       }
 
       final totalShippingTime =
@@ -866,7 +872,7 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      final totalRevenue = product.sellPrice * quantity;
+      final totalRevenue = _effectiveUnitSellPrice(product) * quantity;
 
       // Validate revenue calculation
       if (totalRevenue <= 0) {
@@ -947,14 +953,8 @@ class ProductionGameService extends ChangeNotifier {
     final baseTransitTime = maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
 
     final fleet = currentFleetTier;
-    double effectiveSpeedMultiplier =
+    final double effectiveSpeedMultiplier =
         fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-    final hasActiveContract = _state.corporateContracts.any(
-      (c) => c.status == ContractStatus.active || c.status == ContractStatus.shipping,
-    );
-    if (hasActiveContract && _state.hasCorporateContractFastTrack) {
-      effectiveSpeedMultiplier *= ResearchConstants.logisticsContractSpeedBonus;
-    }
 
     return (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
   }
@@ -964,9 +964,9 @@ class ProductionGameService extends ChangeNotifier {
   bool addToManifest(String productId, int quantity) {
     if (quantity <= 0) return false;
 
-    // Check product exists
+    // Check product exists and is not a Project Assembly part
     final product = GameData.getProduct(productId);
-    if (product == null) return false;
+    if (product == null || product.isProjectPart) return false;
 
     final currentStaged = _stagedManifest[productId] ?? 0;
     final availableInInventory = state.getProductCount(productId);
@@ -985,8 +985,10 @@ class ProductionGameService extends ChangeNotifier {
       return false;
     }
 
-    // Total payload capacity check
-    if (manifestTotalUnits + quantity > fleet.maxPayloadUnits) {
+    // Total payload capacity check (respects OEM Compact Palletizing)
+    final addedPayload = _effectivePayloadUnits(productId, currentStaged + quantity) -
+        _effectivePayloadUnits(productId, currentStaged);
+    if (manifestEffectivePayloadUnits + addedPayload > fleet.maxPayloadUnits) {
       return false;
     }
 
@@ -1019,7 +1021,9 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     final currentStaged = _stagedManifest[productId] ?? 0;
-    final newTotalPayload = manifestTotalUnits - currentStaged + newQuantity;
+    final otherPayload =
+        manifestEffectivePayloadUnits - _effectivePayloadUnits(productId, currentStaged);
+    final newTotalPayload = otherPayload + _effectivePayloadUnits(productId, newQuantity);
     if (newTotalPayload > fleet.maxPayloadUnits) return false;
 
     final available = state.getProductCount(productId);
@@ -1042,10 +1046,19 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     final currentStaged = _stagedManifest[productId] ?? 0;
-    final remainingPayload = fleet.maxPayloadUnits - (manifestTotalUnits - currentStaged);
+    final otherPayload =
+        manifestEffectivePayloadUnits - _effectivePayloadUnits(productId, currentStaged);
+    final remainingPayloadUnits = math.max(0, fleet.maxPayloadUnits - otherPayload);
+    final prod = GameData.getProduct(productId);
+    final isCompressible = prod != null &&
+        (prod.levelId == ProductLevel.basicParts ||
+            prod.levelId == ProductLevel.intermediate);
+    final maxFromPayload = isCompressible && _state.oemPayloadCompressionFactor > 0
+        ? (remainingPayloadUnits / _state.oemPayloadCompressionFactor).floor()
+        : remainingPayloadUnits;
     final maxPerType = fleet.maxUnitsPerType;
 
-    final maxPossible = [available, maxPerType, remainingPayload].reduce(math.min);
+    final maxPossible = [available, maxPerType, maxFromPayload].reduce(math.min);
     if (maxPossible > 0) {
       _stagedManifest[productId] = maxPossible;
       notifyListeners();
@@ -1112,7 +1125,7 @@ class ProductionGameService extends ChangeNotifier {
         maxBaseTime = product.baseShippingTimeSeconds;
       }
       totalUnits += entry.value;
-      totalRevenue += product.sellPrice * entry.value;
+      totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       shippingItems.add(ShippingItem(productId: entry.key, quantity: entry.value));
 
       final remaining = (newProducts[entry.key] ?? 0) - entry.value;
@@ -1125,14 +1138,8 @@ class ProductionGameService extends ChangeNotifier {
 
     final baseTransitTime = maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
     final fleet = currentFleetTier;
-    double effectiveSpeedMultiplier =
+    final double effectiveSpeedMultiplier =
         fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-    final hasActiveContract = _state.corporateContracts.any(
-      (c) => c.status == ContractStatus.active || c.status == ContractStatus.shipping,
-    );
-    if (hasActiveContract && _state.hasCorporateContractFastTrack) {
-      effectiveSpeedMultiplier *= ResearchConstants.logisticsContractSpeedBonus;
-    }
 
     final totalShippingTime =
         (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
@@ -1379,8 +1386,10 @@ class ProductionGameService extends ChangeNotifier {
       }
     }
 
-    // Prioritize demanded and most depleted materials first to eliminate bottleneck starvation
-    final effectiveResourceOrder = List<String>.from(AutoBuyConstants.resourceOrder);
+    // Prioritize demanded and most depleted unlocked materials first
+    final effectiveResourceOrder = AutoBuyConstants.resourceOrder
+        .where((id) => ProductUnlockService.isMaterialUnlocked(id, _state))
+        .toList();
     effectiveResourceOrder.sort((a, b) {
       final aDemanded = demandedMaterials.contains(a) ? 0 : 1;
       final bDemanded = demandedMaterials.contains(b) ? 0 : 1;
@@ -1705,6 +1714,10 @@ class ProductionGameService extends ChangeNotifier {
         });
       }
 
+      final extraOemBuilds = (tier == 'basicParts' || tier == 'intermediate')
+          ? _state.oemExtraBuildsPerTick
+          : 0;
+
       final result = machine_builder.performAutoBuildTick(
         productInventory: productsCopy,
         materialInventory: materialsCopy,
@@ -1712,7 +1725,8 @@ class ProductionGameService extends ChangeNotifier {
         unlockedProducts: unlockedProducts,
         queuedProductCounts: queuedProductCounts,
         machinesEnabled: machineCount,
-        buildsPerMachinePerTick: AutoBuildConstants.buildsPerMachinePerTick, // 3 units per machine
+        buildsPerMachinePerTick:
+            AutoBuildConstants.buildsPerMachinePerTick + extraOemBuilds,
         productOrder: effectiveOrder,
         productCap: capacity,
         perProductCaps: perProductCaps.isNotEmpty ? perProductCaps : null,
@@ -1889,20 +1903,11 @@ class ProductionGameService extends ChangeNotifier {
           }
         }
         
-        double updatedWear = _state.maintenanceWear;
-        if (_state.isOverclockEngaged) {
-          updatedWear = math.max(
-            0.0,
-            updatedWear - ResearchConstants.wearPerAutoBuildTick,
-          );
-        }
-
         _state = _state.copyWith(
           materials: updatedMaterials,
           products: updatedProducts,
           activeProductions: newProductions,
           lastAutoBuildTick: newLastTicks,
-          maintenanceWear: updatedWear,
         );
         
         // Check for newly unlocked products after auto-build (v1.5.0 bug fix)
@@ -2177,7 +2182,7 @@ class ProductionGameService extends ChangeNotifier {
           maxBaseTime = product.baseShippingTimeSeconds;
         }
         totalUnits += entry.value;
-        totalRevenue += product.sellPrice * entry.value;
+        totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
         shippingItems.add(
           ShippingItem(productId: entry.key, quantity: entry.value),
         );
@@ -2192,17 +2197,8 @@ class ProductionGameService extends ChangeNotifier {
 
       final baseTransitTime =
           maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
-      double effectiveSpeedMultiplier =
+      final double effectiveSpeedMultiplier =
           fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-      final hasActiveContract = _state.corporateContracts.any(
-        (c) =>
-            c.status == ContractStatus.active ||
-            c.status == ContractStatus.shipping,
-      );
-      if (hasActiveContract && _state.hasCorporateContractFastTrack) {
-        effectiveSpeedMultiplier *=
-            ResearchConstants.logisticsContractSpeedBonus;
-      }
 
       final totalShippingTime =
           (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
@@ -2446,22 +2442,13 @@ class ProductionGameService extends ChangeNotifier {
           maxBaseTime = product.baseShippingTimeSeconds;
         }
         totalUnits += entry.value;
-        totalRevenue += product.sellPrice * entry.value;
+        totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       }
 
       final baseTransitTime =
           maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
-      double effectiveSpeedMultiplier =
+      final double effectiveSpeedMultiplier =
           fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-      final hasActiveContract = _state.corporateContracts.any(
-        (c) =>
-            c.status == ContractStatus.active ||
-            c.status == ContractStatus.shipping,
-      );
-      if (hasActiveContract && _state.hasCorporateContractFastTrack) {
-        effectiveSpeedMultiplier *=
-            ResearchConstants.logisticsContractSpeedBonus;
-      }
       final totalShippingTime =
           (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
 
@@ -2656,51 +2643,139 @@ class ProductionGameService extends ChangeNotifier {
     }
   }
 
-  /// Add completed production tasks to product inventory
+  /// Memoized recursive base chain time (in seconds) for PTE-normalized Industry Mastery XP
+  static final Map<String, double> _chainSecondsCache = {};
+
+  static double computeProductChainSeconds(String productId) {
+    if (_chainSecondsCache.containsKey(productId)) {
+      return _chainSecondsCache[productId]!;
+    }
+    final product = GameData.getProduct(productId);
+    if (product == null) return 0.0;
+    double total = product.productionTimeSeconds;
+    for (final entry in product.requiredMaterials.entries) {
+      if (GameData.getProduct(entry.key) != null) {
+        total += computeProductChainSeconds(entry.key) * entry.value;
+      }
+    }
+    _chainSecondsCache[productId] = total;
+    return total;
+  }
+
+  /// Awards PTE-normalized Industry Mastery XP and grants +1 MP at levels [2, 5, 8, 10]
+  void _awardIndustryMasteryXp(IndustryBranch branch, int xpAmount) {
+    if (xpAmount <= 0) return;
+    final key = branch.name;
+    final updatedXp = Map<String, int>.from(_state.industryMasteryXp);
+    updatedXp[key] = (updatedXp[key] ?? 0) + xpAmount;
+
+    var nextState = _state.copyWith(industryMasteryXp: updatedXp);
+    final newLevel = nextState.getIndustryMasteryLevel(branch);
+    final claimedLevel = nextState.claimedMasteryMpLevels[key] ?? 0;
+
+    int mpEarned = 0;
+    int highestClaimed = claimedLevel;
+    for (final awardLvl in IndustryMasteryConstants.mpAwardLevels) {
+      if (newLevel >= awardLvl && claimedLevel < awardLvl) {
+        mpEarned += 1;
+        if (awardLvl > highestClaimed) highestClaimed = awardLvl;
+      }
+    }
+
+    if (mpEarned > 0) {
+      final updatedClaimed = Map<String, int>.from(nextState.claimedMasteryMpLevels);
+      updatedClaimed[key] = highestClaimed;
+      nextState = nextState.copyWith(
+        milestonePoints: nextState.milestonePoints + mpEarned,
+        totalMilestonePointsEarned: nextState.totalMilestonePointsEarned + mpEarned,
+        claimedMasteryMpLevels: updatedClaimed,
+      );
+      _persistenceService.markDirty('game_state');
+    }
+
+    _state = nextState;
+    _persistenceService.markDirty('industry_mastery');
+  }
+
+  void _awardIndustryMasteryXpForProduct(Product product, int quantity) {
+    final chainSecs = computeProductChainSeconds(product.id);
+    final rawXp = (chainSecs / 60.0) *
+        IndustryMasteryConstants.xpPerMinuteOfChainTime *
+        quantity;
+    final xp = math.max(1, rawXp.round());
+    _awardIndustryMasteryXp(product.industryBranch, xp);
+  }
+
+  /// Add completed production tasks to product inventory & award normalized Industry Mastery XP
   Map<String, int> _addCompletedProductionsToInventory(
     List<ProductionTask> completedTasks,
   ) {
     final newProducts = Map<String, int>.from(_state.products);
-    final dupChance = _state.materialScienceDuplicationChance;
+    final updatedMaterials = Map<String, int>.from(_state.materials);
     final random = math.Random();
+    final scrapChance = _state.oemScrapRecoveryChance;
+    final jitChance = _state.retailIngredientSaveChance;
 
     for (final task in completedTasks) {
       try {
         final currentCount = newProducts[task.productId] ?? 0;
         const maxProducts = LimitsConstants.maxProducts;
+        final product = GameData.getProduct(task.productId);
 
-        int bonusUnits = 0;
-        if (dupChance > 0.0) {
-          for (int q = 0; q < task.quantity; q++) {
-            if (random.nextDouble() < dupChance) {
-              bonusUnits++;
+        if (product != null &&
+            scrapChance > 0.0 &&
+            (product.levelId == ProductLevel.basicParts ||
+                product.levelId == ProductLevel.intermediate)) {
+          for (final entry in product.requiredMaterials.entries) {
+            if (GameData.getMaterial(entry.key) != null &&
+                random.nextDouble() < scrapChance) {
+              updatedMaterials[entry.key] =
+                  (updatedMaterials[entry.key] ?? 0) + entry.value;
             }
           }
-          if (bonusUnits > 0 && kDebugMode) {
-            GameLogger.info(
-              '🧬 Material Science duplicated $bonusUnits bonus unit(s) of ${task.productId}!',
-            );
+        }
+
+        if (product != null &&
+            jitChance > 0.0 &&
+            product.levelId == ProductLevel.retail &&
+            product.requiredMaterials.isNotEmpty &&
+            random.nextDouble() < jitChance) {
+          final keys = product.requiredMaterials.keys.toList();
+          final savedKey = keys[random.nextInt(keys.length)];
+          if (GameData.getMaterial(savedKey) != null) {
+            updatedMaterials[savedKey] = (updatedMaterials[savedKey] ?? 0) + 1;
+          } else {
+            newProducts[savedKey] = (newProducts[savedKey] ?? 0) + 1;
           }
         }
-        final totalToAdd = task.quantity + bonusUnits;
 
-        // Prevent overflow
+        final totalToAdd = task.quantity;
+
         if (currentCount > maxProducts - totalToAdd) {
           if (kDebugMode) {
             GameLogger.warning(
               'Product overflow prevented: ${task.productId}, current: $currentCount, adding: $totalToAdd',
             );
           }
-          // Add what we can without overflow
           newProducts[task.productId] = maxProducts;
         } else {
           newProducts[task.productId] = currentCount + totalToAdd;
+        }
+
+        if (product != null) {
+          _awardIndustryMasteryXpForProduct(product, task.quantity);
         }
       } catch (e) {
         if (kDebugMode) {
           GameLogger.error('Error completing production task ${task.id}', e);
         }
       }
+    }
+
+    if (updatedMaterials.length != _state.materials.length ||
+        updatedMaterials.entries.any((e) => _state.materials[e.key] != e.value)) {
+      _state = _state.copyWith(materials: updatedMaterials);
+      _persistenceService.markDirty('materials');
     }
 
     return newProducts;
@@ -2757,9 +2832,13 @@ class ProductionGameService extends ChangeNotifier {
           );
           if (contractIndex != -1) {
             final contract = updatedContracts[contractIndex];
-            // Award reputation
+            // Award reputation & normalized Industry Mastery XP
             final currentRep = newReputation[contract.clientId] ?? 0;
             newReputation[contract.clientId] = currentRep + contract.repReward;
+            _awardIndustryMasteryXp(
+              GameState.getClientBranch(contract.clientId),
+              IndustryMasteryConstants.contractCompletionXp,
+            );
             // Update contract to completed
             updatedContracts[contractIndex] = contract.copyWith(
               status: ContractStatus.completed,
@@ -2916,11 +2995,15 @@ class ProductionGameService extends ChangeNotifier {
         ProductUnlockService.isProductUnlocked(productId, _state);
   }
 
-  /// Calculate adjusted production time incorporating Factory Overclocking (Phase 4)
-  /// and Prestige Golden Shares speed multiplier (Phase 5).
+  /// Calculate adjusted production time incorporating Upgrade Tree speed multipliers
+  /// and Prestige Golden Shares speed multiplier.
   double getAdjustedProductionTime(String productId, double baseTime) {
-    final speedMultiplier =
-        _state.overclockSpeedMultiplier * _state.prestigeSpeedMultiplier;
+    double speedMultiplier =
+        _state.globalBuildSpeedMultiplier * _state.prestigeSpeedMultiplier;
+    final product = GameData.getProduct(productId);
+    if (product != null && product.levelId == ProductLevel.retail) {
+      speedMultiplier *= _state.retailSpeedMultiplier;
+    }
     if (speedMultiplier <= 0) return baseTime;
     return (baseTime / speedMultiplier).clamp(0.1, 86400.0);
   }
@@ -3162,15 +3245,14 @@ class ProductionGameService extends ChangeNotifier {
     return (0.50 * getMachinePrice(category, currentCount - 1)).floorToDouble();
   }
 
-  /// Get maximum machines allowed for a category based on current factory tier limit
+  /// Get maximum machines allowed for a category based on Factory Tier + Upgrade Tree
   int getMachineTierLimit(String category) {
-    return currentFactoryTier.machineLimit;
+    return _state.effectiveMachineLimit;
   }
 
-  /// Get maximum throughput upgrade level allowed based on current factory tier limit.
-  /// Scales with factory tier: Tier 1 -> 5, Tier 2 -> 10, Tier 3 -> 15, Tier 4 -> 20.
+  /// Get maximum throughput upgrade level allowed based on Factory Tier + Upgrade Tree
   int getMachineThroughputLimit([String? category]) {
-    return currentFactoryTier.throughputLimit;
+    return _state.effectiveThroughputLimit;
   }
 
   /// Salvage a machine in the given category ('autoBuy' or auto-build tier like 'basicParts')
@@ -3285,7 +3367,10 @@ class ProductionGameService extends ChangeNotifier {
   /// Get current auto-build enqueue potential for a given tier (machines * buildsPerMachinePerTick)
   int getAutoBuildEnqueuePotential(String tier) {
     final machineCount = _state.autoBuildMachinesOwned[tier] ?? 0;
-    return machineCount * AutoBuildConstants.buildsPerMachinePerTick;
+    final extra = (tier == 'basicParts' || tier == 'intermediate')
+        ? _state.oemExtraBuildsPerTick
+        : 0;
+    return machineCount * (AutoBuildConstants.buildsPerMachinePerTick + extra);
   }
 
   /// Get current auto-build throughput level for a given tier (default 1)
@@ -3521,8 +3606,10 @@ class ProductionGameService extends ChangeNotifier {
   // Selling Automation Setup & Whitelist API (Phase 12)
   // =========================================================================
 
-  /// Toggle product auto-sell whitelist inclusion
+  /// Toggle product auto-sell whitelist inclusion (blocks Project Assembly parts)
   void toggleProductAutoSellWhitelist(String productId) {
+    final product = GameData.getProduct(productId);
+    if (product != null && product.isProjectPart) return;
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
     if (set.contains(productId)) {
       set.remove(productId);
@@ -3537,6 +3624,8 @@ class ProductionGameService extends ChangeNotifier {
 
   /// Explicitly set product auto-sell whitelist permission
   void setProductAutoSellWhitelist(String productId, bool allowed) {
+    final product = GameData.getProduct(productId);
+    if (allowed && product != null && product.isProjectPart) return;
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
     if (allowed) {
       set.add(productId);
@@ -3549,20 +3638,22 @@ class ProductionGameService extends ChangeNotifier {
     _saveGameStateOptimized();
   }
 
-  /// Whitelist all products (or clear whitelist)
+  /// Whitelist all sellable products (excludes Project Assembly parts)
   void setAllProductsAutoSellWhitelist(bool allowAll) {
-    final Set<String> newSet =
-        allowAll ? GameData.products.map((p) => p.id).toSet() : const {};
+    final Set<String> newSet = allowAll
+        ? GameData.products.where((p) => !p.isProjectPart).map((p) => p.id).toSet()
+        : const {};
     _state = _state.copyWith(autoSellWhitelistedProductIds: newSet);
     _persistenceService.markDirty('auto_sell_whitelist');
     notifyListeners();
     _saveGameStateOptimized();
   }
 
-  /// Whitelist or unwhitelist all products in a specific tier
+  /// Whitelist or unwhitelist all sellable products in a specific tier
   void setTierAutoSellWhitelist(ProductLevel tier, bool allowed) {
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
-    final tierProducts = GameData.products.where((p) => p.levelId == tier);
+    final tierProducts = GameData.products
+        .where((p) => p.levelId == tier && !p.isProjectPart);
     for (final prod in tierProducts) {
       if (allowed) {
         set.add(prod.id);
@@ -3736,8 +3827,9 @@ class ProductionGameService extends ChangeNotifier {
       return null;
     }
     
-    // Check each resource in order to find the first one below cap
+    // Check each unlocked resource in order to find the first one below cap
     for (final resourceId in AutoBuyConstants.resourceOrder) {
+      if (!ProductUnlockService.isMaterialUnlocked(resourceId, _state)) continue;
       final currentAmount = _state.materials[resourceId] ?? 0;
       if (currentAmount < _state.autoBuyResourceCapacity) {
         // Find the material name from game data
@@ -4523,8 +4615,11 @@ class ProductionGameService extends ChangeNotifier {
         if (now.isAfter(contract.expiresAt)) {
           // Expired contracts get purged to open up slots for new contracts
           stateChanged = true;
-          // Schedule 3-second refill buffer for this opened slot
-          _scheduledContractRefills.add(now.add(const Duration(seconds: 3)));
+          // Schedule tier-scaled refill buffer for this opened slot
+          final refillSec = _state.contractRefillDurationSeconds;
+          if (refillSec > 0) {
+            _scheduledContractRefills.add(now.add(Duration(seconds: refillSec)));
+          }
           continue;
         }
       }
@@ -4583,9 +4678,10 @@ class ProductionGameService extends ChangeNotifier {
     // If available slots + pending scheduled refills is less than maxSlots, schedule refills
     final missingRefills =
         maxSlots - (currentAvailable + _scheduledContractRefills.length);
-    if (missingRefills > 0) {
+    if (missingRefills > 0 && _state.contractRefillDurationSeconds > 0) {
+      final refillSec = _state.contractRefillDurationSeconds;
       for (int i = 0; i < missingRefills; i++) {
-        _scheduledContractRefills.add(now.add(const Duration(seconds: 3)));
+        _scheduledContractRefills.add(now.add(Duration(seconds: refillSec)));
       }
     }
 
@@ -4693,13 +4789,16 @@ class ProductionGameService extends ChangeNotifier {
         qty = 10 + random.nextInt(11); // 10 to 20
     }
 
-    // Premium pricing with tier-scaled completion bounty
+    // Premium pricing with tier-scaled bounty, Industry Mastery, and Retail Brand upgrades
     final clientBonusMultiplier = _state.getContractBonusMultiplier(client.id);
-    final bounty = B2BContractConstants.getBaseContractBounty(_state.factoryTier);
+    final masteryBonus = _state.getIndustryB2BBonus(GameState.getClientBranch(client.id));
+    final bounty = B2BContractConstants.getBaseContractBounty(_state.factoryTier) *
+        _state.retailBountyMultiplier;
     final cashReward = ((product.sellPrice *
                 qty *
                 B2BContractConstants.retailMultiplier *
-                (1.0 + clientBonusMultiplier)) +
+                (1.0 + clientBonusMultiplier + masteryBonus) *
+                _state.retailBountyMultiplier) +
             bounty)
         .roundToDouble();
 
@@ -4815,12 +4914,14 @@ class ProductionGameService extends ChangeNotifier {
       }
       requiredProducts[productId] = qty;
 
-      // Bulk pricing: manufacturing multiplier + client reputation bonus
+      // Bulk pricing: manufacturing multiplier + client rep + Industry Mastery + OEM upgrades
       final clientBonusMultiplier = _state.getContractBonusMultiplier(client.id);
+      final masteryBonus = _state.getIndustryB2BBonus(GameState.getClientBranch(client.id));
       totalCashReward += product.sellPrice *
           qty *
           B2BContractConstants.manufacturingMultiplier *
-          (1.0 + clientBonusMultiplier);
+          _state.oemManufacturingMultiplier *
+          (1.0 + clientBonusMultiplier + masteryBonus);
       totalRepReward +=
           B2BContractConstants.manufacturingContractRepRewardPerLine;
     }
@@ -4956,8 +5057,11 @@ class ProductionGameService extends ChangeNotifier {
           List<ShippingOrder>.from(_state.activeShippingOrders)
             ..add(shippingOrder);
 
-      // Schedule a 3-second buffer to generate a replacement contract
-      _scheduledContractRefills.add(DateTime.now().add(const Duration(seconds: 3)));
+      // Schedule tier-scaled refill buffer to generate a replacement contract
+      final refillSec = _state.contractRefillDurationSeconds;
+      if (refillSec > 0) {
+        _scheduledContractRefills.add(DateTime.now().add(Duration(seconds: refillSec)));
+      }
 
       _state = _state.copyWith(
         products: newProducts,
@@ -4996,15 +5100,32 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     final fleet = GameData.getFleetTier(_state.fleetTier);
-    double effectiveSpeedMultiplier =
+    final double effectiveSpeedMultiplier =
         fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
 
-    // Apply contract fast-track bonus if applicable
-    if (_state.hasCorporateContractFastTrack) {
-      effectiveSpeedMultiplier *= ResearchConstants.logisticsContractSpeedBonus;
+    return (rawTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
+  }
+
+  /// Dismiss an available B2B contract and schedule a shortened 30s refill
+  bool dismissContract(String contractId) {
+    final index = _state.corporateContracts.indexWhere((c) => c.id == contractId);
+    if (index == -1) return false;
+    final contract = _state.corporateContracts[index];
+    if (contract.status != ContractStatus.available) return false;
+
+    final updatedContracts = List<CorporateContract>.from(_state.corporateContracts)
+      ..removeAt(index);
+    if (_state.maxContractSlots > 0) {
+      _scheduledContractRefills.add(
+        DateTime.now().add(const Duration(seconds: B2BContractConstants.dismissRefillSeconds)),
+      );
     }
 
-    return (rawTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
+    _state = _state.copyWith(corporateContracts: updatedContracts);
+    _persistenceService.markDirty('contracts');
+    notifyListeners();
+    _saveGameStateOptimized();
+    return true;
   }
 
   /// Dev controls for contracts & rep
@@ -5046,216 +5167,159 @@ class ProductionGameService extends ChangeNotifier {
   }
 
   // ==================================================
-  // PHASE 4: R&D LAB & TECHNOLOGY TREE METHODS
+  // PROGRESSION OVERHAUL: HUB MILESTONES, PROJECT PHASES & UPGRADE TREE
   // ==================================================
 
-  /// Deconstruct a quantity of an assembled product into Research Points (RP)
-  bool deconstructProduct(String productId, int quantity) {
-    if (productId.isEmpty || quantity <= 0) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Invalid deconstruct parameters: productId=$productId, quantity=$quantity',
-        );
+  /// Deliver required items & cash for a selectable HUB Milestone inside a Factory Tier (+1 MP)
+  Future<bool> completeHubMilestone(String milestoneId) async {
+    HubMilestone? milestone;
+    for (final m in GameData.hubMilestones) {
+      if (m.id == milestoneId) {
+        milestone = m;
+        break;
       }
-      return false;
     }
+    if (milestone == null) return false;
+    if (_state.isMilestoneCompleted(milestoneId)) return false;
+    if (_state.factoryTier < milestone.tierNumber) return false;
+    if (_state.money < milestone.cashCost) return false;
 
-    final product = GameData.getProduct(productId);
-    if (product == null) {
-      if (kDebugMode) {
-        GameLogger.warning('Product not found for deconstruction: $productId');
-      }
-      return false;
-    }
-
-    final currentOwned = _state.getProductCount(productId);
-    if (currentOwned < quantity) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Insufficient inventory to deconstruct: $productId, owned: $currentOwned, needed: $quantity',
-        );
-      }
-      return false;
+    for (final entry in milestone.requiredItems.entries) {
+      if (_state.getProductCount(entry.key) < entry.value) return false;
     }
 
     final newProducts = Map<String, int>.from(_state.products);
-    final remaining = currentOwned - quantity;
-    if (remaining <= 0) {
-      newProducts.remove(productId);
-    } else {
-      newProducts[productId] = remaining;
+    for (final entry in milestone.requiredItems.entries) {
+      final remaining = (newProducts[entry.key] ?? 0) - entry.value;
+      if (remaining <= 0) {
+        newProducts.remove(entry.key);
+      } else {
+        newProducts[entry.key] = remaining;
+      }
     }
 
-    final rpPerUnit = GameData.getResearchPointsForProduct(productId);
-    final totalRpGained = rpPerUnit * quantity;
-    final updatedRp = _state.researchPoints + totalRpGained;
-
+    final newCompleted = Set<String>.from(_state.completedMilestones)..add(milestoneId);
     _state = _state.copyWith(
+      money: _state.money - milestone.cashCost,
       products: newProducts,
-      researchPoints: updatedRp,
+      completedMilestones: newCompleted,
+      milestonePoints: _state.milestonePoints + milestone.mpReward,
+      totalMilestonePointsEarned:
+          _state.totalMilestonePointsEarned + milestone.mpReward,
     );
 
     _persistenceService.markDirty('products');
-    _persistenceService.markDirty('technologies');
+    _persistenceService.markDirty('completed_milestones');
+    _persistenceService.markDirty('game_state');
     notifyListeners();
-    _saveGameStateOptimized();
-
-    if (kDebugMode) {
-      GameLogger.info(
-        '🧪 Deconstructed $quantity x ${product.name} (+$totalRpGained RP, total: $updatedRp RP)',
-      );
-    }
-
+    await _saveGameStateOptimized();
     return true;
   }
 
-  /// Research or upgrade a technology node
-  bool researchTechnology(String techId) {
-    final tech = GameData.getTechnology(techId);
-    if (tech == null) {
-      if (kDebugMode) {
-        GameLogger.warning('Technology not found: $techId');
-      }
-      return false;
+  /// Complete a Macro Project Phase using non-retail Project Assembly parts (+3 MP, advances Factory Tier)
+  Future<bool> completeProjectPhase(int phaseNumber) async {
+    final phase = GameData.getProjectPhase(phaseNumber);
+    if (phase == null) return false;
+    if (_state.highestPhaseCompleted >= phaseNumber) return false;
+    if (phaseNumber > _state.highestPhaseCompleted + 1) return false;
+    // Phase 1 requires Tier 2, Phase 2 requires Tier 3, Phase 3 requires Tier 4, Phase 4 requires Tier 5
+    if (_state.factoryTier < phaseNumber + 1) return false;
+    if (_state.money < phase.cashCost) return false;
+
+    for (final entry in phase.requiredProjectParts.entries) {
+      if (_state.getProductCount(entry.key) < entry.value) return false;
     }
 
-    final currentLevel = _state.getTechLevel(techId);
-    if (currentLevel >= tech.maxLevel) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Technology already at max level ($currentLevel/${tech.maxLevel}): $techId',
-        );
+    final newProducts = Map<String, int>.from(_state.products);
+    for (final entry in phase.requiredProjectParts.entries) {
+      final remaining = (newProducts[entry.key] ?? 0) - entry.value;
+      if (remaining <= 0) {
+        newProducts.remove(entry.key);
+      } else {
+        newProducts[entry.key] = remaining;
       }
-      return false;
     }
 
-    final nextLevelInfo = tech.levels[currentLevel];
-    if (_state.researchPoints < nextLevelInfo.rpCost) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Insufficient RP for $techId Level ${nextLevelInfo.level}: have ${_state.researchPoints}, need ${nextLevelInfo.rpCost}',
-        );
-      }
-      return false;
-    }
-
-    if (_state.factoryTier < nextLevelInfo.requiredFactoryTier) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Factory Tier ${nextLevelInfo.requiredFactoryTier} required for $techId Level ${nextLevelInfo.level} (current: Tier ${_state.factoryTier})',
-        );
-      }
-      return false;
-    }
-
-    final newRp = _state.researchPoints - nextLevelInfo.rpCost;
-    final newTechLevels = Map<String, int>.from(_state.techLevels);
-    newTechLevels[techId] = currentLevel + 1;
-
+    final nextTier = math.max(_state.factoryTier, phase.targetTierNumber);
     _state = _state.copyWith(
-      researchPoints: newRp,
-      techLevels: newTechLevels,
+      money: _state.money - phase.cashCost,
+      products: newProducts,
+      factoryTier: nextTier,
+      highestPhaseCompleted: phaseNumber,
+      milestonePoints: _state.milestonePoints + phase.mpReward,
+      totalMilestonePointsEarned:
+          _state.totalMilestonePointsEarned + phase.mpReward,
     );
 
-    _persistenceService.markDirty('technologies');
+    _checkAndUpdateUnlocks();
+    _checkAndGenerateInitialContracts();
+
+    _persistenceService.markDirty('products');
+    _persistenceService.markDirty('game_state');
     notifyListeners();
-    _saveGameStateOptimized();
-
-    if (kDebugMode) {
-      GameLogger.info(
-        '🔬 Researched ${tech.name} Level ${currentLevel + 1} (${nextLevelInfo.title}) for ${nextLevelInfo.rpCost} RP',
-      );
-    }
-
+    await _saveGameStateOptimized();
     return true;
   }
 
-  /// Toggle Factory Overclocking on or off
-  bool toggleOverclock(bool enable) {
-    if (enable) {
-      if (_state.getTechLevel('factory_overclocking') < 2) {
-        if (kDebugMode) {
-          GameLogger.warning(
-            'Factory Overclocking Level 2 required to engage overdrive toggle',
-          );
-        }
-        return false;
-      }
-      if (_state.maintenanceWear <= 0.0) {
-        if (kDebugMode) {
-          GameLogger.warning(
-            'Cannot engage overclock: maintenance checkup required',
-          );
-        }
-        return false;
-      }
+  /// Purchase or level up a node in the Milestone Upgrade Tree
+  Future<bool> purchaseUpgrade(String upgradeId) async {
+    final node = GameData.getUpgradeNode(upgradeId);
+    if (node == null) return false;
+
+    final currentLevel = _state.getUpgradeLevel(upgradeId);
+    if (currentLevel >= node.maxLevel) return false;
+    if (_state.factoryTier < node.requiredTier) return false;
+
+    for (final prereqId in node.prerequisiteIds) {
+      if (_state.getUpgradeLevel(prereqId) <= 0) return false;
     }
 
-    _state = _state.copyWith(overclockActive: enable);
+    final cost = node.getCostForNextLevel(currentLevel);
+    if (cost == null || _state.milestonePoints < cost) return false;
+
+    final newLevels = Map<String, int>.from(_state.upgradeLevels);
+    newLevels[upgradeId] = currentLevel + 1;
+
+    _state = _state.copyWith(
+      milestonePoints: _state.milestonePoints - cost,
+      upgradeLevels: newLevels,
+    );
+
+    if (upgradeId == 'b2b_dispatch_desk' && _state.maxContractSlots > 0) {
+      _checkAndGenerateInitialContracts();
+    }
+
+    _persistenceService.markDirty('upgrade_levels');
+    _persistenceService.markDirty('game_state');
     notifyListeners();
-    _saveGameStateOptimized();
+    await _saveGameStateOptimized();
     return true;
   }
 
-  /// Perform Diagnostic Maintenance Checkup to restore wear back to 100%
-  bool performMaintenanceCheckup() {
-    const fee = ResearchConstants.maintenanceCheckupFee;
-    if (_state.money < fee) {
-      if (kDebugMode) {
-        GameLogger.warning(
-          'Insufficient cash for maintenance checkup (cost: \$$fee, have: \$${_state.money})',
-        );
-      }
-      return false;
-    }
-
-    if (_state.maintenanceWear >= 1.0) {
-      if (kDebugMode) {
-        GameLogger.info('Factory already at 100% maintenance condition');
-      }
-      return false;
-    }
+  /// Respec all Milestone Upgrade Tree points back into available Milestone Points
+  Future<bool> respecUpgrades({bool free = true}) async {
+    final spent = _state.totalSpentMilestonePoints;
+    if (spent <= 0) return false;
 
     _state = _state.copyWith(
-      money: _state.money - fee,
-      maintenanceWear: 1.0,
+      milestonePoints: _state.milestonePoints + spent,
+      upgradeLevels: const {},
     );
 
+    _persistenceService.markDirty('upgrade_levels');
+    _persistenceService.markDirty('game_state');
     notifyListeners();
-    _saveGameStateOptimized();
-
-    if (kDebugMode) {
-      GameLogger.info(
-        '🔧 Factory Maintenance Checkup completed for \$$fee. Equipment condition restored to 100%.',
-      );
-    }
-
+    await _saveGameStateOptimized();
     return true;
   }
 
-  /// Developer / Test helpers for Phase 4
-  void devAddResearchPoints(int amount) {
+  /// Developer / Test helpers for Progression Overhaul
+  void devAddMilestonePoints(int amount) {
     _state = _state.copyWith(
-      researchPoints: math.max(0, _state.researchPoints + amount),
+      milestonePoints: math.max(0, _state.milestonePoints + amount),
+      totalMilestonePointsEarned: math.max(0, _state.totalMilestonePointsEarned + amount),
     );
-    _persistenceService.markDirty('technologies');
-    notifyListeners();
-    _saveGameStateOptimized();
-  }
-
-  void devSetTechLevel(String techId, int level) {
-    final newTechLevels = Map<String, int>.from(_state.techLevels);
-    newTechLevels[techId] = level;
-    _state = _state.copyWith(techLevels: newTechLevels);
-    _persistenceService.markDirty('technologies');
-    notifyListeners();
-    _saveGameStateOptimized();
-  }
-
-  void devSetMaintenanceWear(double wear) {
-    _state = _state.copyWith(
-      maintenanceWear: wear.clamp(0.0, 1.0),
-    );
+    _persistenceService.markDirty('game_state');
     notifyListeners();
     _saveGameStateOptimized();
   }
@@ -5315,10 +5379,13 @@ class ProductionGameService extends ChangeNotifier {
       fleetTier: 1,
       clientReputation: _state.clientReputation,
       corporateContracts: const [],
-      researchPoints: 0,
-      techLevels: const {},
-      overclockActive: false,
-      maintenanceWear: 1.0,
+      milestonePoints: 0,
+      totalMilestonePointsEarned: 0,
+      completedMilestones: const {},
+      highestPhaseCompleted: 0,
+      upgradeLevels: const {},
+      industryMasteryXp: _state.industryMasteryXp,
+      claimedMasteryMpLevels: _state.claimedMasteryMpLevels,
       prestigeCount: newPrestigeCount,
       goldenShares: newGoldenShares,
       lifetimeGoldenShares: newLifetimeShares,

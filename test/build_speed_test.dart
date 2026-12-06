@@ -8,7 +8,7 @@ void main() {
     late ProductionGameService gameService;
 
     setUp(() {
-      gameService = createTestGameService();
+      gameService = ProductionGameService(testMode: true);
     });
 
     tearDown(() {
@@ -26,19 +26,22 @@ void main() {
           reason: 'Without active speed perks, adjusted time equals base time');
     });
 
-    test('getAdjustedProductionTime - scales with Factory Overclocking', () {
+    test('getAdjustedProductionTime - scales with Throughput Overdrive Upgrade', () async {
       const productId = 'wires';
       final product = GameData.products.firstWhere((p) => p.id == productId);
       final baseTime = product.productionTimeSeconds;
 
-      // Engage Level 3 Overclock (1.40x multiplier)
-      gameService.devSetTechLevel('factory_overclocking', 3);
-      gameService.toggleOverclock(true);
-      gameService.devSetMaintenanceWear(1.0);
+      // Unlock Factory Expansion + Throughput Overdrive Lv 3 (1.50x multiplier)
+      await gameService.setFactoryTierForDev(2);
+      gameService.devAddMilestonePoints(10);
+      await gameService.purchaseUpgrade('factory_expansion');
+      await gameService.purchaseUpgrade('throughput_overdrive');
+      await gameService.purchaseUpgrade('throughput_overdrive');
+      await gameService.purchaseUpgrade('throughput_overdrive');
 
       final adjustedTime = gameService.getAdjustedProductionTime(productId, baseTime);
-      expect(adjustedTime, closeTo(baseTime / 1.40, 0.01),
-          reason: 'Overclock should accelerate craft duration by 1.40x');
+      expect(adjustedTime, closeTo(baseTime / 1.50, 0.01),
+          reason: 'Throughput Overdrive Lv 3 should accelerate craft duration by 1.50x');
     });
 
     test('getAdjustedProductionTime - scales with Prestige Golden Shares', () {
@@ -55,19 +58,22 @@ void main() {
           reason: 'Prestige multiplier should cut production time in half');
     });
 
-    test('getAdjustedProductionTime - combines Overclock and Prestige multiplicatively', () {
+    test('getAdjustedProductionTime - combines Throughput Overdrive and Prestige multiplicatively', () async {
       const productId = 'wires';
       const baseTime = 10.0;
 
-      // Overclock 1.40x
-      gameService.devSetTechLevel('factory_overclocking', 3);
-      gameService.toggleOverclock(true);
-      gameService.devSetMaintenanceWear(1.0);
+      // Throughput Overdrive Lv 3 -> 1.50x
+      await gameService.setFactoryTierForDev(2);
+      gameService.devAddMilestonePoints(10);
+      await gameService.purchaseUpgrade('factory_expansion');
+      await gameService.purchaseUpgrade('throughput_overdrive');
+      await gameService.purchaseUpgrade('throughput_overdrive');
+      await gameService.purchaseUpgrade('throughput_overdrive');
 
       // Golden Shares 2.0x
       gameService.devAddGoldenShares(10);
 
-      final totalMultiplier = 1.40 * 2.0; // 2.80x
+      const totalMultiplier = 1.50 * 2.0; // 3.00x
       final adjustedTime = gameService.getAdjustedProductionTime(productId, baseTime);
 
       expect(adjustedTime, closeTo(baseTime / totalMultiplier, 0.01),

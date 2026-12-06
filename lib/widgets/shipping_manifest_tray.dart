@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../services/production_game_service.dart';
+import '../utils/format_utils.dart';
 import 'shipping_manifest_drawer.dart';
 
 /// Docked bottom bar that appears on the Sell Products Screen (Storefront)
@@ -118,7 +119,7 @@ class ShippingManifestTray extends StatelessWidget {
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
-                              'Total: \$${totalRevenue.toStringAsFixed(2)} • ⏱️ ${shippingTime.toStringAsFixed(1)}s',
+                              'Total: ${formatCompactCurrency(totalRevenue)} • ⏱️ ${shippingTime.toStringAsFixed(1)}s',
                               style: const TextStyle(
                                 color: Colors.white70,
                                 fontSize: 11,
@@ -175,7 +176,7 @@ class ShippingManifestTray extends StatelessWidget {
                             scaffold.showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '🚚 Dispatched consolidated carrier! (\$${totalRevenue.toStringAsFixed(2)})',
+                                  '🚚 Dispatched consolidated carrier! (${formatCompactCurrency(totalRevenue)})',
                                 ),
                                 backgroundColor: Colors.green[800],
                                 duration: const Duration(seconds: 2),

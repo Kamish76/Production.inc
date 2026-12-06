@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/production_game_service.dart';
+import '../utils/format_utils.dart';
 import 'game_icon.dart';
 
 /// Card widget displaying the player's Logistics Fleet status and upgrade options
@@ -286,8 +287,8 @@ class FleetUpgradeCard extends StatelessWidget {
                       fit: BoxFit.scaleDown,
                       child: Text(
                         canUpgrade
-                            ? 'Upgrade (\$${nextTier.upgradeCost.toStringAsFixed(0)})'
-                            : 'Need \$${(nextTier.upgradeCost - gameService.state.money).toStringAsFixed(0)}',
+                            ? 'Upgrade (${formatCompactCurrency(nextTier.upgradeCost)})'
+                            : 'Need ${formatCompactCurrency(nextTier.upgradeCost - gameService.state.money)}',
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
                       ),
                     ),

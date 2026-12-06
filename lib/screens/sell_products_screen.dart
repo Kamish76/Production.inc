@@ -403,6 +403,7 @@ class _SellProductsScreenState extends State<SellProductsScreen>
               builder: (context) {
                 final visibleTierEntries = gameService.productsByTier.entries
                     .where((entry) => entry.value.any((product) {
+                      if (product.isProjectPart) return false;
                       if (_selectedBranch != null && product.industryBranch != _selectedBranch) {
                         return false;
                       }
@@ -636,6 +637,14 @@ class _SellProductsScreenState extends State<SellProductsScreen>
     ProductionGameService gameService,
     game.ContractType? filterType,
   ) {
+    if (gameService.state.factoryTier < 2) {
+      return const MessageDisplay.empty(
+        icon: Icons.lock_outline,
+        title: 'B2B Contracts Unlock at Tier 2',
+        subtitle: 'Upgrade to Light Assembly Facility in Control Center → Tiers to partner with Corporate Clients.',
+      );
+    }
+
     final contracts = gameService.state.corporateContracts;
 
     // Filter by type if specified
@@ -1383,6 +1392,15 @@ class _SellProductsScreenState extends State<SellProductsScreen>
                     ),
                   ),
                   const SizedBox(width: 8),
+                  // Dismiss button (30s shortened refill)
+                  IconButton(
+                    onPressed: () => gameService.dismissContract(contract.id),
+                    icon: const Icon(Icons.close, size: 16, color: Colors.white54),
+                    tooltip: 'Dismiss contract (30s refill)',
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                  ),
+                  const SizedBox(width: 4),
                   // Ship button
                   ElevatedButton.icon(
                     onPressed: canFulfill && hasFleetSlot
@@ -1429,10 +1447,12 @@ class _SellProductsScreenState extends State<SellProductsScreen>
             .where((product) => product.industryBranch == _selectedBranch)
             .toList();
 
-    // Filter products to only show those we have in inventory
+    // Filter products to only show sellable items in inventory (excludes Project Assembly parts)
     final availableProducts = branchFiltered
         .where(
-          (product) => gameService.state.getProductCount(product.id) > 0,
+          (product) =>
+              !product.isProjectPart &&
+              gameService.state.getProductCount(product.id) > 0,
         )
         .toList();
 

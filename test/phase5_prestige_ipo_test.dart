@@ -89,21 +89,18 @@ void main() {
         expect(warp!.goldenShareCost, 12);
       });
 
-      test('Prototype products exist with valid values and prototype flags', () {
+      test('Tier 5 Quantum & Orbital products exist with valid values', () {
         final qProcessor = GameData.getProduct('quantum_processor');
         expect(qProcessor, isNotNull);
-        expect(qProcessor!.isPrototype, true);
-        expect(qProcessor.sellPrice, 1800.0);
+        expect(qProcessor!.sellPrice, 1800.0);
 
         final qCore = GameData.getProduct('quantum_core');
         expect(qCore, isNotNull);
-        expect(qCore!.isPrototype, true);
-        expect(qCore.sellPrice, 4200.0);
+        expect(qCore!.sellPrice, 4200.0);
 
         final satellite = GameData.getProduct('orbital_satellite');
         expect(satellite, isNotNull);
-        expect(satellite!.isPrototype, true);
-        expect(satellite.sellPrice, 18500.0);
+        expect(satellite!.sellPrice, 18500.0);
       });
     });
 
@@ -229,41 +226,29 @@ void main() {
         expect(gameService.state.logisticsSpeedMultiplier, closeTo(1.25, 0.001));
       });
 
-      test('Prototype Blueprints perk unlocks quantum prototypes based on Factory Tier', () async {
-        // Without perk, prototypes are locked even with funds
-        gameService.devSetMoney(100000.0);
-        ProductUnlockService.clearCache();
-        expect(gameService.state.isProductUnlocked('quantum_processor'), false);
-        expect(gameService.state.isProductUnlocked('orbital_satellite'), false);
-
-        // Unlock Prototype Blueprints perk
-        gameService.devAddGoldenShares(10);
-        await gameService.unlockPrestigePerk(PrestigeConstants.perkPrototypeBlueprints);
-        expect(gameService.state.hasPrestigePerk(PrestigeConstants.perkPrototypeBlueprints), true);
-
-        // At Factory Tier 1, intermediate and complex prototypes are gated by factory tier
+      test('Quantum & Orbital products unlock at Factory Tier 5 once prerequisites are built', () async {
         expect(gameService.state.factoryTier, 1);
-        ProductUnlockService.clearCache();
-        expect(gameService.state.isProductUnlocked('quantum_processor'), false);
+        expect(ProductUnlockService.isProductUnlocked('quantum_processor', gameService.state), false);
+        expect(ProductUnlockService.isProductUnlocked('orbital_satellite', gameService.state), false);
 
-        // Set Factory Tier 2 (Light Assembly): unlocks Intermediate parts including Quantum Processor
-        await gameService.setFactoryTierForDev(2);
-        expect(gameService.state.factoryTier, 2);
-        ProductUnlockService.clearCache();
-        expect(gameService.state.isProductUnlocked('quantum_processor'), true);
-
-        // Set Factory Tier 3 (Precision Fab): unlocks Complex parts including Quantum Core
-        await gameService.setFactoryTierForDev(3);
-        expect(gameService.state.factoryTier, 3);
-        ProductUnlockService.clearCache();
-        expect(gameService.state.isProductUnlocked('quantum_core'), true);
-        expect(gameService.state.isProductUnlocked('orbital_satellite'), false);
-
-        // Set Factory Tier 4 (Megafactory): unlocks Orbital Satellite flagship
-        await gameService.setFactoryTierForDev(4);
-        expect(gameService.state.factoryTier, 4);
-        ProductUnlockService.clearCache();
-        expect(gameService.state.isProductUnlocked('orbital_satellite'), true);
+        await gameService.setFactoryTierForDev(5);
+        gameService.testSetState(
+          gameService.state.copyWith(
+            products: {
+              'box': 5,
+              'microcontroller': 5,
+              'neural_chip': 5,
+              'quantum_processor': 5,
+              'power_core': 5,
+              'quantum_core': 5,
+              'carbon_chassis': 5,
+              'solar_panel': 5,
+            },
+          ),
+        );
+        expect(ProductUnlockService.isProductUnlocked('quantum_processor', gameService.state), true);
+        expect(ProductUnlockService.isProductUnlocked('quantum_core', gameService.state), true);
+        expect(ProductUnlockService.isProductUnlocked('orbital_satellite', gameService.state), true);
       });
     });
 
@@ -303,7 +288,8 @@ void main() {
         expect(postIpoState.activeShippingOrders.isEmpty, true);
         expect(postIpoState.factoryTier, 1);
         expect(postIpoState.fleetTier, 1);
-        expect(postIpoState.researchPoints, 0);
+        expect(postIpoState.milestonePoints, 0);
+        expect(postIpoState.upgradeLevels, isEmpty);
 
         // Persist boundaries
         expect(postIpoState.prestigeCount, 1);

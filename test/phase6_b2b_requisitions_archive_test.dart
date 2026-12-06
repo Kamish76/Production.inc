@@ -10,10 +10,11 @@ void main() {
   group('Phase 6 & 9A: B2B Bulk Requisitions: Auto-Sorting & Lazy-Loaded Archive in Sell Screen', () {
     late ProductionGameService gameService;
 
-    setUp(() {
+    setUp(() async {
       final testDbName = 'test_db_phase6_shipping_${DateTime.now().microsecondsSinceEpoch}.db';
       GamePersistenceService.initializeDatabaseFactory(testDatabaseName: testDbName);
       gameService = ProductionGameService(testMode: true);
+      await gameService.setFactoryTierForDev(2);
     });
 
     tearDown(() async {

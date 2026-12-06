@@ -1277,35 +1277,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 12),
 
-          // 5. Add Research Points (Dev Tool - Phase 4)
+          // 5. Add Milestone Points (Dev Tool)
           _buildDevControl(
-            icon: Icons.science,
-            title: 'Add Research Points (+250 RP)',
-            subtitle: 'Dev: Grant 250 RP for testing technology upgrades',
+            icon: Icons.stars_rounded,
+            title: 'Add Milestone Points (+10 MP)',
+            subtitle: 'Dev: Grant 10 MP for testing Upgrade Tree paths',
             color: Colors.purpleAccent,
-            onPressed: () => _addDevRP(context, gameService, 250),
-          ),
-
-          const SizedBox(height: 12),
-
-          // 6. Reset Maintenance Wear (Dev Tool - Phase 4)
-          _buildDevControl(
-            icon: Icons.healing,
-            title: 'Reset Maintenance Wear (0%)',
-            subtitle: 'Dev: Restore factory wear to 0% perfect health',
-            color: Colors.lightGreen,
-            onPressed: () => _resetDevMaintenanceWear(context, gameService),
-          ),
-
-          const SizedBox(height: 12),
-
-          // 7. Simulate Critical Wear (Dev Tool - Phase 4)
-          _buildDevControl(
-            icon: Icons.build,
-            title: 'Simulate Critical Wear (100%)',
-            subtitle: 'Dev: Force wear to 100% to test overclock shutdown',
-            color: Colors.deepOrange,
-            onPressed: () => _simulateCriticalWear(context, gameService),
+            onPressed: () => _addDevMP(context, gameService, 10),
           ),
 
           const SizedBox(height: 12),
@@ -1409,28 +1387,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
           const SizedBox(height: 12),
 
-          // R&D Lab Beta Lock / Unlock Toggle
+          // Dev Milestone Points
           _buildDevControl(
-            icon: Icons.science,
-            title: gameService.isRnDLabUnlocked ? 'Re-lock R&D Lab (Beta)' : 'Unlock R&D Lab (Beta)',
-            subtitle: gameService.isRnDLabUnlocked
-                ? 'Relock to "In Development / Closed Beta" teaser screen'
-                : 'Unlock full R&D facility with test key',
+            icon: Icons.stars_rounded,
+            title: 'Add +5 Milestone Points (Dev)',
+            subtitle: 'Grant 5 MP for testing Upgrade Tree paths',
             color: Colors.purpleAccent,
-            onPressed: () {
-              gameService.toggleRnDLabLock();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    gameService.isRnDLabUnlocked
-                        ? '🧪 R&D Lab unlocked for testing!'
-                        : '🔒 R&D Lab re-locked to "In Development" teaser!',
-                  ),
-                  backgroundColor: Colors.purple,
-                  duration: const Duration(seconds: 2),
-                ),
-              );
-            },
+            onPressed: () => _addDevMP(context, gameService, 5),
           ),
 
           const SizedBox(height: 12),
@@ -1663,51 +1626,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  /// Dev tool: Add research points (Phase 4)
-  void _addDevRP(
+  /// Dev tool: Add Milestone Points
+  void _addDevMP(
     BuildContext context,
     ProductionGameService gameService,
     int amount,
   ) {
-    gameService.devAddResearchPoints(amount);
+    gameService.devAddMilestonePoints(amount);
 
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('🧪 Added $amount Research Points (Dev)'),
+        content: Text('⭐ Added $amount Milestone Points (Dev)'),
         backgroundColor: Colors.purpleAccent,
         duration: const Duration(seconds: 2),
-      ),
-    );
-  }
-
-  /// Dev tool: Reset maintenance wear (Phase 4)
-  void _resetDevMaintenanceWear(
-    BuildContext context,
-    ProductionGameService gameService,
-  ) {
-    gameService.devSetMaintenanceWear(1.0);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('🔧 Factory maintenance wear restored to 0% (Dev)'),
-        backgroundColor: Colors.green,
-        duration: Duration(seconds: 2),
-      ),
-    );
-  }
-
-  /// Dev tool: Simulate critical wear (Phase 4)
-  void _simulateCriticalWear(
-    BuildContext context,
-    ProductionGameService gameService,
-  ) {
-    gameService.devSetMaintenanceWear(0.0);
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('⚠️ Factory wear set to 100% (Critical Shutdown simulated)'),
-        backgroundColor: Colors.deepOrange,
-        duration: Duration(seconds: 2),
       ),
     );
   }

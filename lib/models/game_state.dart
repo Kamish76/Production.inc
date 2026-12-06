@@ -112,11 +112,14 @@ class GameState {
   final Map<String, int> clientReputation; // clientId -> reputation points
   final List<CorporateContract> corporateContracts; // Active/available corporate contracts
 
-  // Phase 4: R&D Lab & Technology Tree state
-  final int researchPoints; // Available Research Points (RP)
-  final Map<String, int> techLevels; // techId -> researched level (0 if unresearched)
-  final bool overclockActive; // Overclocking toggle state
-  final double maintenanceWear; // 1.0 (100% pristine) down to 0.0 (overclock paused until checkup)
+  // Progression Overhaul: Milestone Points, HUB Milestones, Project Phases, Upgrade Tree & Industry Mastery
+  final int milestonePoints; // Available Milestone Points (MP)
+  final int totalMilestonePointsEarned; // Cumulative MP earned in current run
+  final Set<String> completedMilestones; // Completed HUB milestone IDs
+  final int highestPhaseCompleted; // Highest Macro Project Phase completed (0-4)
+  final Map<String, int> upgradeLevels; // upgradeId -> level
+  final Map<String, int> industryMasteryXp; // IndustryBranch.name -> cumulative XP
+  final Map<String, int> claimedMasteryMpLevels; // IndustryBranch.name -> highest Mastery level that awarded MP
 
   // Phase 5: Prestige / Initial Public Offering (IPO) state
   final int prestigeCount; // Number of IPOs completed
@@ -166,10 +169,13 @@ class GameState {
     this.fleetTier = 1, // Default to Tier 1: Courier Bikes
     this.clientReputation = const {},
     this.corporateContracts = const [],
-    this.researchPoints = 0,
-    this.techLevels = const {},
-    this.overclockActive = false,
-    this.maintenanceWear = 1.0,
+    this.milestonePoints = 0,
+    this.totalMilestonePointsEarned = 0,
+    this.completedMilestones = const {},
+    this.highestPhaseCompleted = 0,
+    this.upgradeLevels = const {},
+    this.industryMasteryXp = const {},
+    this.claimedMasteryMpLevels = const {},
     this.prestigeCount = 0,
     this.goldenShares = 0,
     this.lifetimeGoldenShares = 0,
@@ -218,10 +224,13 @@ class GameState {
     int? fleetTier,
     Map<String, int>? clientReputation,
     List<CorporateContract>? corporateContracts,
-    int? researchPoints,
-    Map<String, int>? techLevels,
-    bool? overclockActive,
-    double? maintenanceWear,
+    int? milestonePoints,
+    int? totalMilestonePointsEarned,
+    Set<String>? completedMilestones,
+    int? highestPhaseCompleted,
+    Map<String, int>? upgradeLevels,
+    Map<String, int>? industryMasteryXp,
+    Map<String, int>? claimedMasteryMpLevels,
     int? prestigeCount,
     int? goldenShares,
     int? lifetimeGoldenShares,
@@ -277,10 +286,16 @@ class GameState {
       fleetTier: fleetTier ?? this.fleetTier,
       clientReputation: clientReputation ?? this.clientReputation,
       corporateContracts: corporateContracts ?? this.corporateContracts,
-      researchPoints: researchPoints ?? this.researchPoints,
-      techLevels: techLevels ?? this.techLevels,
-      overclockActive: overclockActive ?? this.overclockActive,
-      maintenanceWear: maintenanceWear ?? this.maintenanceWear,
+      milestonePoints: milestonePoints ?? this.milestonePoints,
+      totalMilestonePointsEarned:
+          totalMilestonePointsEarned ?? this.totalMilestonePointsEarned,
+      completedMilestones: completedMilestones ?? this.completedMilestones,
+      highestPhaseCompleted:
+          highestPhaseCompleted ?? this.highestPhaseCompleted,
+      upgradeLevels: upgradeLevels ?? this.upgradeLevels,
+      industryMasteryXp: industryMasteryXp ?? this.industryMasteryXp,
+      claimedMasteryMpLevels:
+          claimedMasteryMpLevels ?? this.claimedMasteryMpLevels,
       prestigeCount: prestigeCount ?? this.prestigeCount,
       goldenShares: goldenShares ?? this.goldenShares,
       lifetimeGoldenShares: lifetimeGoldenShares ?? this.lifetimeGoldenShares,
@@ -337,66 +352,22 @@ class GameState {
     return total;
   }
 
-  // Check if player meets all prerequisites to upgrade to next tier
+  // Check if player meets all prerequisites to upgrade to next tier (T1->T2 starter gate; T2+ via Project Phases)
   bool canUpgradeFactoryTier(FactoryTier nextTier) {
     if (money < nextTier.upgradeCost) {
       return false;
     }
-    // 1. Check standard required shipped products
-    bool standardMet = true;
-    for (final entry in nextTier.requiredShippedProducts.entries) {
-      if (getShippedProductCount(entry.key) < entry.value) {
-        standardMet = false;
-        break;
+    if (nextTier.tierNumber == 2) {
+      for (final entry in nextTier.requiredShippedProducts.entries) {
+        if (getShippedProductCount(entry.key) < entry.value) {
+          return false;
+        }
       }
-    }
-    if (standardMet) {
       return true;
     }
-
-    // 2. Phase Parity: Check industry branch parity alternatives for specialized factories
-    if (nextTier.tierNumber == 3) {
-      // Robotics specialization (Archetype C: Nova Robotics)
-      final roboticsShipped = (getShippedProductCount('toy_robot') >= 20 ||
-              getShippedProductCount('cleaning_drone') >= 15 ||
-              getShippedProductCount('servo_motor') >= 25) &&
-          (getShippedProductCount('gear_mechanism') >= 20 ||
-              getShippedProductCount('wall_clock') >= 20);
-      if (roboticsShipped) return true;
-
-      // Clean Energy specialization (Archetype B: Solaria Energy)
-      final energyShipped = (getShippedProductCount('battery') >= 20 ||
-              getShippedProductCount('power_bank') >= 20) &&
-          (getShippedProductCount('inverter_unit') >= 15 ||
-              getShippedProductCount('storage_cell') >= 15 ||
-              getShippedProductCount('solar_cells') >= 25);
-      if (energyShipped) return true;
-
-      // Consumer Tech specialization (Archetype A: Apex Telecom)
-      final consumerShipped = (getShippedProductCount('speaker') >= 25 ||
-              getShippedProductCount('display_screen') >= 20) &&
-          (getShippedProductCount('circuits') >= 25 ||
-              getShippedProductCount('processor') >= 15);
-      if (consumerShipped) return true;
-    }
-
-    if (nextTier.tierNumber == 4) {
-      // Robotics flagship
-      if (getShippedProductCount('robotic_arm') >= 25) return true;
-      // Clean Energy flagship
-      if (getShippedProductCount('home_powerwall') >= 30 ||
-          getShippedProductCount('wind_turbine_generator') >= 20) {
-        return true;
-      }
-      // Consumer Tech flagship / advanced retail
-      if (getShippedProductCount('camera') >= 25 ||
-          getShippedProductCount('speaker') >= 50 ||
-          getShippedProductCount('smartphone') >= 50) {
-        return true;
-      }
-    }
-
-    return false;
+    // Tiers 3, 4, 5 are gated by Macro Project Phases (handled via completeProjectPhase)
+    final requiredPhase = nextTier.tierNumber - 2;
+    return highestPhaseCompleted >= requiredPhase;
   }
 
   // Phase 2: Reputation and Logistics Helper Methods
@@ -471,9 +442,13 @@ class GameState {
     for (final client in GameData.corporateClients) {
       if (client.discountMaterialIds.contains(materialId)) {
         final level = getReputationLevel(client.id);
-        final discount = level * 0.05; // 0%, 5%, 10%, 15%, 20%
-        if (discount > bestDiscount) {
-          bestDiscount = discount;
+        final repDiscount = level * 0.05; // 0%, 5%, 10%, 15%, 20%
+        final branch = getClientBranch(client.id);
+        final masteryDiscount = getIndustryMasteryLevel(branch) *
+            IndustryMasteryConstants.materialDiscountPerLevel;
+        final total = (repDiscount + masteryDiscount).clamp(0.0, 0.35);
+        if (total > bestDiscount) {
+          bestDiscount = total;
         }
       }
     }
@@ -490,11 +465,7 @@ class GameState {
 
   int get maxSimultaneousShipments {
     int maxShipments = GameData.getFleetTier(fleetTier).maxSimultaneousShipments;
-    // Phase 4: Level 3 Logistics Optimization grants +1 concurrent dispatch slot
-    if (getTechLevel('logistics_optimization') >= 3) {
-      maxShipments += 1;
-    }
-    // Phase 5: Quantum Warp Dispatch grants +1 concurrent dispatch slot
+    // Quantum Warp Dispatch grants +1 concurrent dispatch slot
     if (hasPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch)) {
       maxShipments += 1;
     }
@@ -509,69 +480,177 @@ class GameState {
     return money >= nextTier.upgradeCost;
   }
 
-  /// Maximum number of concurrent B2B contract slots, scaling by factory tier.
+  /// Maximum number of concurrent B2B contract slots, scaling by factory tier + Upgrade Tree.
   int get maxContractSlots {
-    switch (factoryTier) {
-      case 1: return 3;
-      case 2: return 3;
-      case 3: return 4;
-      case 4: return 5;
-      default: return 3;
-    }
+    final base = B2BContractConstants.getBaseSlotsForTier(factoryTier);
+    if (base <= 0) return 0; // B2B unlocks at Tier 2
+    final deskLevel = getUpgradeLevel('b2b_dispatch_desk');
+    return base + deskLevel;
   }
 
-  // Phase 4: R&D Lab & Technology Tree Helpers
-  int getTechLevel(String techId) => techLevels[techId] ?? 0;
-
-  double get materialScienceDuplicationChance {
-    final level = getTechLevel('material_science');
-    if (level <= 0) return 0.0;
-    if (level >= ResearchConstants.materialScienceDuplicationChances.length) {
-      return ResearchConstants.materialScienceDuplicationChances.last;
-    }
-    return ResearchConstants.materialScienceDuplicationChances[level];
+  /// Contract refill cooldown in seconds, scaling down by tier + B2B Dispatch Desk.
+  int get contractRefillDurationSeconds {
+    final base = B2BContractConstants.getBaseRefillSecondsForTier(factoryTier);
+    if (base <= 0) return 0;
+    final deskLevel = getUpgradeLevel('b2b_dispatch_desk');
+    final factor = deskLevel >= 2 ? 0.60 : (deskLevel == 1 ? 0.80 : 1.0);
+    return (base * factor).round().clamp(10, 600);
   }
 
-  bool get isOverclockEngaged =>
-      overclockActive &&
-      getTechLevel('factory_overclocking') >= 2 &&
-      maintenanceWear > 0.0;
+  // =========================================================================
+  // Milestone Upgrade Tree & Industry Mastery Helpers
+  // =========================================================================
 
-  double get overclockSpeedMultiplier {
-    final level = getTechLevel('factory_overclocking');
-    if (level <= 0) return 1.0;
-    // Level 1: permanent passive +15%
-    if (level == 1) return ResearchConstants.factoryOverclockSpeedMultipliers[1];
-    // Level 2+: active if overclock toggle is engaged and wear > 0
-    if (isOverclockEngaged) {
-      if (level >= ResearchConstants.factoryOverclockSpeedMultipliers.length) {
-        return ResearchConstants.factoryOverclockSpeedMultipliers.last;
+  int getUpgradeLevel(String upgradeId) => upgradeLevels[upgradeId] ?? 0;
+
+  bool isMilestoneCompleted(String milestoneId) =>
+      completedMilestones.contains(milestoneId);
+
+  int get totalSpentMilestonePoints {
+    int spent = 0;
+    for (final entry in upgradeLevels.entries) {
+      final node = GameData.getUpgradeNode(entry.key);
+      if (node == null) continue;
+      for (int lvl = 0; lvl < entry.value && lvl < node.mpCostPerLevel.length; lvl++) {
+        spent += node.mpCostPerLevel[lvl];
       }
-      return ResearchConstants.factoryOverclockSpeedMultipliers[level];
     }
-    // Base passive level 1 boost when overclock toggle is off
-    return ResearchConstants.factoryOverclockSpeedMultipliers[1];
+    return spent;
+  }
+
+  int get effectiveAutoBuyCapacityLimit {
+    final base = GameData.getFactoryTier(factoryTier).autoBuyCapacityLimit;
+    final exp = getUpgradeLevel('factory_expansion');
+    final bonus = exp == 1 ? 25 : (exp == 2 ? 60 : (exp >= 3 ? 120 : 0));
+    return base + bonus;
+  }
+
+  int get effectiveMachineLimit {
+    final base = GameData.getFactoryTier(factoryTier).machineLimit;
+    final exp = getUpgradeLevel('factory_expansion');
+    final bonus = exp == 1 ? 5 : (exp == 2 ? 10 : (exp >= 3 ? 20 : 0));
+    return base + bonus;
+  }
+
+  int get effectiveThroughputLimit {
+    final base = GameData.getFactoryTier(factoryTier).throughputLimit;
+    final over = getUpgradeLevel('throughput_overdrive');
+    final bonus = over * 5;
+    return base + bonus;
+  }
+
+  int get oemExtraBuildsPerTick {
+    final lvl = getUpgradeLevel('high_speed_stamping');
+    if (lvl <= 0) return 0;
+    return GameData.getUpgradeNode('high_speed_stamping')?.getEffectAtLevel(lvl).toInt() ?? 0;
+  }
+
+  double get oemScrapRecoveryChance {
+    final lvl = getUpgradeLevel('lean_scrap_recovery');
+    if (lvl <= 0) return 0.0;
+    return GameData.getUpgradeNode('lean_scrap_recovery')?.getEffectAtLevel(lvl) ?? 0.0;
+  }
+
+  double get oemManufacturingMultiplier {
+    final lvl = getUpgradeLevel('oem_bulk_contracts');
+    if (lvl <= 0) return 1.0;
+    return GameData.getUpgradeNode('oem_bulk_contracts')?.getEffectAtLevel(lvl) ?? 1.0;
+  }
+
+  double get oemPayloadCompressionFactor {
+    final lvl = getUpgradeLevel('compact_palletizing');
+    if (lvl <= 0) return 1.0;
+    return GameData.getUpgradeNode('compact_palletizing')?.getEffectAtLevel(lvl) ?? 1.0;
+  }
+
+  double get retailSellMultiplier {
+    final lvl = getUpgradeLevel('brand_equity');
+    final base = lvl <= 0
+        ? 1.0
+        : (GameData.getUpgradeNode('brand_equity')?.getEffectAtLevel(lvl) ?? 1.0);
+    return base * (1.0 + verticalIntegrationBonus);
+  }
+
+  double get retailIngredientSaveChance {
+    final lvl = getUpgradeLevel('jit_assembly');
+    if (lvl <= 0) return 0.0;
+    return GameData.getUpgradeNode('jit_assembly')?.getEffectAtLevel(lvl) ?? 0.0;
+  }
+
+  double get retailSpeedMultiplier {
+    final lvl = getUpgradeLevel('express_finishing');
+    if (lvl <= 0) return 1.0;
+    return GameData.getUpgradeNode('express_finishing')?.getEffectAtLevel(lvl) ?? 1.0;
+  }
+
+  double get retailBountyMultiplier {
+    final lvl = getUpgradeLevel('luxury_tenders');
+    if (lvl <= 0) return 1.0;
+    return GameData.getUpgradeNode('luxury_tenders')?.getEffectAtLevel(lvl) ?? 1.0;
+  }
+
+  /// All-Rounder synergy: rewards investing in both OEM Parts and Retail Brand
+  double get verticalIntegrationBonus {
+    final viLvl = getUpgradeLevel('vertical_integration');
+    if (viLvl <= 0) return 0.0;
+    final perRank = GameData.getUpgradeNode('vertical_integration')?.getEffectAtLevel(viLvl) ?? 0.0;
+    int oemRanks = 0;
+    int retailRanks = 0;
+    for (final node in GameData.upgradeNodes) {
+      final lvl = getUpgradeLevel(node.id);
+      if (node.branch == UpgradeBranch.oemParts) oemRanks += lvl;
+      if (node.branch == UpgradeBranch.retailBrand) retailRanks += lvl;
+    }
+    final sharedRanks = oemRanks < retailRanks ? oemRanks : retailRanks;
+    return (sharedRanks.clamp(0, 5)) * perRank;
+  }
+
+  double get globalBuildSpeedMultiplier {
+    final overLvl = getUpgradeLevel('throughput_overdrive');
+    final overMult = overLvl <= 0
+        ? 1.0
+        : (GameData.getUpgradeNode('throughput_overdrive')?.getEffectAtLevel(overLvl) ?? 1.0);
+    return overMult * (1.0 + verticalIntegrationBonus);
   }
 
   double get logisticsSpeedMultiplier {
-    final level = getTechLevel('logistics_optimization');
     double mult = 1.0;
-    if (level > 0) {
-      if (level >= ResearchConstants.logisticsSpeedMultipliers.length) {
-        mult = ResearchConstants.logisticsSpeedMultipliers.last;
-      } else {
-        mult = ResearchConstants.logisticsSpeedMultipliers[level];
-      }
-    }
-    // Phase 5: Quantum Warp Dispatch grants 1.25x speed bonus
     if (hasPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch)) {
       mult *= PrestigeConstants.quantumWarpSpeedBonus;
     }
     return mult;
   }
 
-  bool get hasCorporateContractFastTrack =>
-      getTechLevel('logistics_optimization') >= 2;
+  static IndustryBranch getClientBranch(String clientId) {
+    switch (clientId) {
+      case 'solaria_energy':
+        return IndustryBranch.cleanEnergy;
+      case 'nova_robotics':
+        return IndustryBranch.robotics;
+      case 'apex_telecom':
+      default:
+        return IndustryBranch.consumerTech;
+    }
+  }
+
+  int getIndustryMasteryXp(IndustryBranch branch) =>
+      industryMasteryXp[branch.name] ?? 0;
+
+  int getIndustryMasteryLevel(IndustryBranch branch) {
+    final xp = getIndustryMasteryXp(branch);
+    int level = 0;
+    for (final threshold in IndustryMasteryConstants.levelThresholds) {
+      if (xp >= threshold) {
+        level++;
+      } else {
+        break;
+      }
+    }
+    return level;
+  }
+
+  double getIndustryB2BBonus(IndustryBranch branch) =>
+      getIndustryMasteryLevel(branch) * IndustryMasteryConstants.b2bBonusPerLevel;
 
   // =========================================================================
   // Phase 5: Prestige / Initial Public Offering (IPO) Helpers & Valuations
@@ -622,8 +701,9 @@ class GameState {
       totalProductsMarketValue +
       totalMachineCapitalValue;
 
-  /// Player qualifies for IPO once total net worth exceeds $1,000,000
+  /// Player qualifies for IPO after completing Phase 2 or exceeding $1,000,000 net worth
   bool get canInitiateIPO =>
+      highestPhaseCompleted >= 2 ||
       netWorth >= PrestigeConstants.ipoNetWorthThreshold;
 
   /// Total units shipped in current run
@@ -653,7 +733,8 @@ class GameState {
         (netWorth / PrestigeConstants.goldenShareNetWorthUnit).floor();
     final fromShipping =
         (currentRunUnitsShipped / PrestigeConstants.goldenShareUnitsShippedUnit).floor();
-    return fromNetWorth + fromShipping;
+    final fromPhases = highestPhaseCompleted * 5;
+    return fromNetWorth + fromShipping + fromPhases;
   }
 
   /// Serialize GameState to JSON map
@@ -693,10 +774,13 @@ class GameState {
       'factoryTier': factoryTier,
       'fleetTier': fleetTier,
       'clientReputation': clientReputation,
-      'researchPoints': researchPoints,
-      'techLevels': techLevels,
-      'overclockActive': overclockActive,
-      'maintenanceWear': maintenanceWear,
+      'milestonePoints': milestonePoints,
+      'totalMilestonePointsEarned': totalMilestonePointsEarned,
+      'completedMilestones': completedMilestones.toList(),
+      'highestPhaseCompleted': highestPhaseCompleted,
+      'upgradeLevels': upgradeLevels,
+      'industryMasteryXp': industryMasteryXp,
+      'claimedMasteryMpLevels': claimedMasteryMpLevels,
       'prestigeCount': prestigeCount,
       'goldenShares': goldenShares,
       'lifetimeGoldenShares': lifetimeGoldenShares,
@@ -848,20 +932,36 @@ class GameState {
               ) ??
               const {},
       corporateContracts: const [],
-      researchPoints: json['researchPoints'] as int? ??
-          json['research_points'] as int? ??
+      milestonePoints: json['milestonePoints'] as int? ??
+          json['milestone_points'] as int? ??
           0,
-      techLevels: (json['techLevels'] as Map<String, dynamic>?)?.map(
-            (k, v) => MapEntry(k, (v as num).toInt()),
-          ) ??
+      totalMilestonePointsEarned: json['totalMilestonePointsEarned'] as int? ??
+          json['total_milestone_points_earned'] as int? ??
+          0,
+      completedMilestones:
+          (json['completedMilestones'] as List<dynamic>? ??
+                  json['completed_milestones'] as List<dynamic>?)
+              ?.map((e) => e.toString())
+              .toSet() ??
           const {},
-      overclockActive: json['overclockActive'] as bool? ??
-          json['overclock_active'] as bool? ??
-          false,
-      maintenanceWear:
-          (json['maintenanceWear'] as num?)?.toDouble() ??
-              (json['maintenance_wear'] as num?)?.toDouble() ??
-              1.0,
+      highestPhaseCompleted: json['highestPhaseCompleted'] as int? ??
+          json['highest_phase_completed'] as int? ??
+          0,
+      upgradeLevels:
+          (json['upgradeLevels'] as Map<String, dynamic>? ??
+                  json['upgrade_levels'] as Map<String, dynamic>?)
+              ?.map((k, v) => MapEntry(k, (v as num).toInt())) ??
+          const {},
+      industryMasteryXp:
+          (json['industryMasteryXp'] as Map<String, dynamic>? ??
+                  json['industry_mastery_xp'] as Map<String, dynamic>?)
+              ?.map((k, v) => MapEntry(k, (v as num).toInt())) ??
+          const {},
+      claimedMasteryMpLevels:
+          (json['claimedMasteryMpLevels'] as Map<String, dynamic>? ??
+                  json['claimed_mastery_mp_levels'] as Map<String, dynamic>?)
+              ?.map((k, v) => MapEntry(k, (v as num).toInt())) ??
+          const {},
       prestigeCount: json['prestigeCount'] as int? ??
           json['prestige_count'] as int? ??
           0,
