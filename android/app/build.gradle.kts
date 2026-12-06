@@ -70,6 +70,14 @@ android {
                 "proguard-rules.pro"
             )
             val releaseSigning = signingConfigs.getByName("release")
+            val isReleaseTaskRequested = gradle.startParameter.taskNames.any {
+                it.contains("Release", ignoreCase = true)
+            }
+            if (isReleaseTaskRequested && releaseSigning.storeFile?.exists() != true) {
+                throw GradleException(
+                    "Release signing keystore not found. Configure android/key.properties or STORE_FILE/KEY_ALIAS/KEY_PASSWORD/STORE_PASSWORD."
+                )
+            }
             signingConfig = if (releaseSigning.storeFile?.exists() == true) releaseSigning else signingConfigs.getByName("debug")
             
             // Enable debug symbols for better crash reporting

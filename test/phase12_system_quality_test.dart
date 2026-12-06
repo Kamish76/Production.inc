@@ -29,7 +29,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);

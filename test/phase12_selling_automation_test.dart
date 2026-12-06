@@ -7,7 +7,6 @@ import 'package:game1/models/auto_sell_preview.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/services/production_game_service.dart';
 import 'package:game1/widgets/auto_sell_status_card.dart';
-import 'package:game1/widgets/auto_sell_setup_sheet.dart';
 import 'package:game1/widgets/machine_setup_view.dart';
 import 'package:game1/screens/sell_products_screen.dart';
 
@@ -577,7 +576,7 @@ void main() {
         expect(find.text('Setup'), findsOneWidget);
       });
 
-      testWidgets('AutoSellSetupSheet mounts and renders controls cleanly', (tester) async {
+      testWidgets('MachineSetupView mounts in bottom-sheet mode and renders controls cleanly', (tester) async {
         tester.view.physicalSize = const Size(800, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -592,7 +591,7 @@ void main() {
             value: gameService,
             child: const MaterialApp(
               home: Scaffold(
-                body: AutoSellSetupSheet(),
+                body: MachineSetupView(isBottomSheet: true),
               ),
             ),
           ),

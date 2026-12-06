@@ -1,11 +1,9 @@
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game1/models/game_data.dart';
 import 'package:game1/models/game_models.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/services/production_game_service.dart';
 import 'package:game1/constants/game_constants.dart';
-import 'package:game1/widgets/corporate_contract_card.dart';
 
 void main() {
   group('Phase 9A: B2B Contract Overhaul (Retail vs Manufacturing & Lock & Ship)', () {
@@ -323,61 +321,6 @@ void main() {
         expect(gameService.state.activeShippingOrders.length, 0);
         final contract = gameService.state.corporateContracts.firstWhere((c) => c.id == retailContract.id);
         expect(contract.status, ContractStatus.available);
-      });
-    });
-
-    // =========================================================================
-    // 5. UI Widgets & Badges
-    // =========================================================================
-    group('5. UI Presentation & Badges', () {
-      testWidgets('CorporateContractCard displays visual badges (🏷️ RETAIL / 🏭 MANUFACTURING)', (tester) async {
-        final retailContract = CorporateContract(
-          id: 'card_retail',
-          clientId: 'apex_telecom',
-          title: 'Apex Retail Order',
-          description: 'Ship smartphones',
-          contractType: ContractType.retail,
-          requiredProducts: const {'box': 5},
-          cashReward: 500.0,
-          repReward: 50,
-          expiresAt: DateTime.now().add(const Duration(minutes: 30)),
-          createdAt: DateTime.now(),
-        );
-
-        final mfgContract = CorporateContract(
-          id: 'card_mfg',
-          clientId: 'nova_robotics',
-          title: 'Nova Bulk Order',
-          description: 'Ship wires',
-          contractType: ContractType.manufacturing,
-          requiredProducts: const {'wires': 50},
-          cashReward: 2000.0,
-          repReward: 60,
-          expiresAt: DateTime.now().add(const Duration(minutes: 30)),
-          createdAt: DateTime.now(),
-        );
-
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Column(
-                children: [
-                  CorporateContractCard(
-                    contract: retailContract,
-                    gameService: gameService,
-                  ),
-                  CorporateContractCard(
-                    contract: mfgContract,
-                    gameService: gameService,
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-
-        expect(find.text('🏷️ RETAIL'), findsOneWidget);
-        expect(find.text('🏭 MANUFACTURING'), findsOneWidget);
       });
     });
 

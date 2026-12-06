@@ -1157,17 +1157,25 @@ class GamePersistenceService {
         if (kDebugMode) {
           print('Database restored from backup');
         }
-        return await openDatabase(mainPath, version: _databaseVersion);
+        return await openDatabase(
+          mainPath,
+          version: _databaseVersion,
+          onCreate: _createTables,
+          onUpgrade: _migrateTables,
+          onOpen: _verifyDatabaseIntegrity,
+        );
       }
 
-      // If no backup, create fresh database
+      // If no backup, delete the corrupt file before creating a fresh database
       if (kDebugMode) {
         print('Creating fresh database after recovery attempt');
       }
+      await deleteDatabase(mainPath);
       return await openDatabase(
         mainPath,
         version: _databaseVersion,
         onCreate: _createTables,
+        onOpen: _verifyDatabaseIntegrity,
       );
     } catch (e) {
       if (kDebugMode) {
@@ -2948,58 +2956,42 @@ class GamePersistenceService {
 
   /// Reset run data for prestige (IPO) while preserving lifetime stats and unlocked perks
   Future<void> resetRunDataForPrestige(GameState state) async {
+    // Enforce clean run-specific fields even if a caller passes a pre-reset GameState
+    final sanitized = GameState(
+      money: state.money,
+      buildQuantityPreferences: state.buildQuantityPreferences,
+      buyQuantityPreferences: state.buyQuantityPreferences,
+      sellQuantityPreferences: state.sellQuantityPreferences,
+      unlockedProducts: state.unlockedProducts,
+      autoBuildMachinesOwned: const {},
+      autoBuildEnabled: const {},
+      lastAutoBuildTick: const {},
+      autoBuildProductCapacity: const {},
+      clientReputation: state.clientReputation,
+      milestonePoints: state.milestonePoints,
+      totalMilestonePointsEarned: state.totalMilestonePointsEarned,
+      highestPhaseCompleted: state.highestPhaseCompleted,
+      industryMasteryXp: state.industryMasteryXp,
+      claimedMasteryMpLevels: state.claimedMasteryMpLevels,
+      prestigeCount: state.prestigeCount,
+      goldenShares: state.goldenShares,
+      lifetimeGoldenShares: state.lifetimeGoldenShares,
+      lifetimeRevenue: state.lifetimeRevenue,
+      lifetimeUnitsShipped: state.lifetimeUnitsShipped,
+      unlockedPrestigePerks: state.unlockedPrestigePerks,
+      redeemedCodes: state.redeemedCodes,
+      lifetimeShippedProducts: state.lifetimeShippedProducts,
+    );
+
     if (kIsWeb) {
-      await _saveWebState(state);
+      await _saveWebState(sanitized);
       return;
     }
     final db = await database;
-
-    await db.transaction((txn) async {
-      // Clear run-specific inventories and operations
-      await txn.delete('materials');
-      await txn.delete('products');
-      await txn.delete('active_productions');
-      await txn.delete('shipping_order_items');
-      await txn.delete('active_shipping_orders');
-      await txn.delete('shipping_history_items');
-      await txn.delete('shipping_history');
-      await txn.delete('auto_build_machines');
-      await txn.delete('auto_build_throughput');
-      await txn.delete('researched_technologies');
-      await txn.delete('completed_milestones');
-      await txn.delete('upgrade_levels');
-
-      // Update core game state with reset run values and updated persistent prestige data
-      await txn.update(
-        'game_state',
-        {
-          'money': state.money,
-          'last_saved': DateTime.now().millisecondsSinceEpoch,
-          'auto_buy_machines_owned': 0,
-          'auto_buy_enabled': 0,
-          'auto_buy_last_tick': null,
-          'auto_buy_resource_capacity': 10,
-          'auto_buy_intake_level': 1,
-          'auto_ship_retail': 0,
-          'auto_ship_manufacturing': 0,
-          'factory_tier': 1,
-          'fleet_tier': 1,
-          'milestone_points': state.milestonePoints,
-          'total_milestone_points_earned': state.totalMilestonePointsEarned,
-          'highest_phase_completed': state.highestPhaseCompleted,
-          'prestige_count': state.prestigeCount,
-          'golden_shares': state.goldenShares,
-          'lifetime_golden_shares': state.lifetimeGoldenShares,
-          'lifetime_revenue': state.lifetimeRevenue,
-          'lifetime_units_shipped': state.lifetimeUnitsShipped,
-        },
-        where: 'id = ?',
-        whereArgs: [1],
-      );
-
-      // Re-save prestige perks to ensure persisted
-      await _savePrestigePerks(txn, state);
-    });
+    // Write the full reset state so every table (contracts, unlocks, auto-sell,
+    // auto-build settings, etc.) matches the new run cleanly.
+    await _saveFullGameState(db, sanitized);
+    _dirtyTables.clear();
   }
 
   /// Close database connection
@@ -3009,6 +3001,9 @@ class GamePersistenceService {
       _database = null;
     }
   }
+
+  /// Whether any table has pending unsaved changes
+  bool get hasDirtyTables => _dirtyTables.isNotEmpty;
 
   /// Mark a data type as dirty for incremental saves
   void markDirty(String dataType) {
@@ -3026,6 +3021,9 @@ class GamePersistenceService {
       await _saveWebState(state);
       return;
     }
+    final tablesToSave = Set<String>.from(_dirtyTables);
+    // Clear before awaiting so concurrent edits during the transaction stay dirty
+    _dirtyTables.clear();
     try {
       final db = await database;
 
@@ -3034,22 +3032,19 @@ class GamePersistenceService {
         await _createDatabaseBackup(db);
       }
 
-      final tablesToSave = Set<String>.from(_dirtyTables);
-
       if (_isDirtyStateEnabled && !forceFullSave && tablesToSave.isNotEmpty) {
         await _saveIncrementalChanges(db, state, tablesToSave);
       } else {
         await _saveFullGameState(db, state);
       }
-
-      // Clear dirty state after successful save
-      _dirtyTables.removeAll(tablesToSave);
     } catch (e) {
+      _dirtyTables.addAll(tablesToSave);
       if (kDebugMode) {
         print('Error saving game state: $e');
       }
       // Fallback to original save method
       await saveGameState(state);
+      _dirtyTables.removeAll(tablesToSave);
     }
   }
 
@@ -3062,46 +3057,32 @@ class GamePersistenceService {
     final dirty = dirtySnapshot ?? _dirtyTables;
     await db.transaction((txn) async {
       // Always update core game state
-      await txn.update(
-        'game_state',
-        _buildGameStateMap(state),
-        where: 'id = ?',
-        whereArgs: [1],
-      );
+      await _saveCoreGameState(txn, state);
 
       // Save only dirty tables
       if (dirty.contains('materials')) {
-        await _saveMaterialsOptimized(txn, state.materials);
+        await _saveMaterials(txn, state);
       }
 
       if (dirty.contains('products')) {
-        await _saveProductsOptimized(txn, state.products);
+        await _saveProducts(txn, state);
       }
 
       if (dirty.contains('productions')) {
-        await _saveProductionsOptimized(txn, state.activeProductions);
+        await _saveActiveProductions(txn, state);
       }
 
       if (dirty.contains('shipping')) {
-        await _saveShippingOptimized(
-          txn,
-          state.activeShippingOrders,
-          state.shippingHistory,
-        );
+        await _saveShippingData(txn, state);
       }
 
       if (dirty.contains('preferences')) {
-        await _saveAllQuantityPreferencesOptimized(
-          txn,
-          state.buildQuantityPreferences,
-          state.buyQuantityPreferences,
-          state.sellQuantityPreferences,
-        );
+        await _saveQuantityPreferences(txn, state);
       }
 
       // Save automation data (auto-buy and auto-build machines) - v1.5.0
       if (dirty.contains('automation')) {
-        await _saveAutomationDataOptimized(txn, state);
+        await _saveAutoBuildData(txn, state);
       }
 
       if (dirty.contains('contracts')) {
@@ -3159,29 +3140,13 @@ class GamePersistenceService {
   /// Full save method (enhanced original)
   Future<void> _saveFullGameState(Database db, GameState state) async {
     await db.transaction((txn) async {
-      // Update core game state
-      await txn.update(
-        'game_state',
-        _buildGameStateMap(state),
-        where: 'id = ?',
-        whereArgs: [1],
-      );
-
-      await _saveMaterialsOptimized(txn, state.materials);
-      await _saveProductsOptimized(txn, state.products);
-      await _saveProductionsOptimized(txn, state.activeProductions);
-      await _saveShippingOptimized(
-        txn,
-        state.activeShippingOrders,
-        state.shippingHistory,
-      );
-      await _saveAllQuantityPreferencesOptimized(
-        txn,
-        state.buildQuantityPreferences,
-        state.buyQuantityPreferences,
-        state.sellQuantityPreferences,
-      );
-      await _saveAutomationDataOptimized(txn, state); // v1.5.0 - Save automation data
+      await _saveCoreGameState(txn, state);
+      await _saveMaterials(txn, state);
+      await _saveProducts(txn, state);
+      await _saveActiveProductions(txn, state);
+      await _saveShippingData(txn, state);
+      await _saveQuantityPreferences(txn, state);
+      await _saveAutoBuildData(txn, state);
       await _saveContracts(txn, state);
       await _saveReputation(txn, state);
       await _saveCompletedMilestones(txn, state);
@@ -3194,219 +3159,6 @@ class GamePersistenceService {
       await _saveUnlockedProducts(txn, state);
       await _saveLifetimeShippedProducts(txn, state);
     });
-  }
-
-  /// Optimized materials save
-  Future<void> _saveMaterialsOptimized(
-    Transaction txn,
-    Map<String, int> materials,
-  ) async {
-    await txn.delete('materials');
-    for (final entry in materials.entries) {
-      if (entry.value > 0) {
-        await txn.insert('materials', {
-          'material_id': entry.key,
-          'quantity': entry.value,
-        });
-      }
-    }
-  }
-
-  /// Optimized products save
-  Future<void> _saveProductsOptimized(
-    Transaction txn,
-    Map<String, int> products,
-  ) async {
-    await txn.delete('products');
-    for (final entry in products.entries) {
-      if (entry.value > 0) {
-        await txn.insert('products', {
-          'product_id': entry.key,
-          'quantity': entry.value,
-        });
-      }
-    }
-  }
-
-  /// Optimized productions save
-  Future<void> _saveProductionsOptimized(
-    Transaction txn,
-    List<ProductionTask> productions,
-  ) async {
-    await txn.delete('active_productions');
-    for (final task in productions) {
-      await txn.insert('active_productions', {
-        'id': task.id,
-        'product_id': task.productId,
-        'start_time': task.startTime.millisecondsSinceEpoch,
-        'duration_seconds': task.durationSeconds,
-        'quantity': task.quantity,
-        'is_queued': task.isQueued ? 1 : 0,
-      });
-    }
-  }
-
-  /// Optimized shipping data save
-  Future<void> _saveShippingOptimized(
-    Transaction txn,
-    List<ShippingOrder> orders,
-    List<ShippingHistory> history,
-  ) async {
-    // Clear and save active shipping orders
-    await txn.delete('shipping_order_items');
-    await txn.delete('active_shipping_orders');
-    for (final order in orders) {
-      await txn.insert('active_shipping_orders', {
-        'id': order.id,
-        'start_time': order.startTime.millisecondsSinceEpoch,
-        'total_shipping_time': order.totalShippingTime,
-        'total_revenue': order.totalRevenue,
-        'contract_id': order.contractId,
-      });
-
-      // Save order items
-      for (final item in order.items) {
-        await txn.insert('shipping_order_items', {
-          'order_id': order.id,
-          'product_id': item.productId,
-          'quantity': item.quantity,
-        });
-      }
-    }
-
-    // Clear and save shipping history (keep only last 100 entries for performance)
-    await txn.delete('shipping_history_items');
-    await txn.delete('shipping_history');
-    final recentHistory =
-        history.length > 100 ? history.sublist(history.length - 100) : history;
-
-    for (final historyEntry in recentHistory) {
-      await txn.insert('shipping_history', {
-        'id': historyEntry.id,
-        'completed_time': historyEntry.completedTime.millisecondsSinceEpoch,
-        'total_revenue': historyEntry.totalRevenue,
-      });
-
-      // Save history items
-      for (final item in historyEntry.items) {
-        await txn.insert('shipping_history_items', {
-          'history_id': historyEntry.id,
-          'product_id': item.productId,
-          'quantity': item.quantity,
-        });
-      }
-    }
-  }
-
-  /// Optimized quantity preferences save (V1.4.11)
-  Future<void> _saveAllQuantityPreferencesOptimized(
-    Transaction txn,
-    Map<String, int> buildQuantityPreferences,
-    Map<String, int> buyQuantityPreferences,
-    Map<String, int> sellQuantityPreferences,
-  ) async {
-    // Save build quantity preferences
-    await txn.delete('build_quantity_preferences');
-    for (final entry in buildQuantityPreferences.entries) {
-      await txn.insert('build_quantity_preferences', {
-        'product_id': entry.key,
-        'quantity': entry.value,
-      });
-    }
-
-    // Save buy quantity preferences
-    await txn.delete('buy_quantity_preferences');
-    for (final entry in buyQuantityPreferences.entries) {
-      await txn.insert('buy_quantity_preferences', {
-        'material_id': entry.key,
-        'quantity': entry.value,
-      });
-    }
-
-    // Save sell quantity preferences
-    await txn.delete('sell_quantity_preferences');
-    for (final entry in sellQuantityPreferences.entries) {
-      await txn.insert('sell_quantity_preferences', {
-        'product_id': entry.key,
-        'quantity': entry.value,
-      });
-    }
-  }
-
-  /// Optimized automation data save (v1.5.0) - Auto-buy and Auto-build
-  Future<void> _saveAutomationDataOptimized(
-    Transaction txn,
-    GameState state,
-  ) async {
-    // Update automation data in core game state
-    await txn.update(
-      'game_state',
-      _buildGameStateMap(state),
-      where: 'id = ?',
-      whereArgs: [1],
-    );
-
-    // Save auto-build machine counts
-    await txn.delete('auto_build_machines');
-    for (final entry in state.autoBuildMachinesOwned.entries) {
-      if (entry.value > 0) {
-        await txn.insert('auto_build_machines', {
-          'tier': entry.key,
-          'machine_count': entry.value,
-        });
-      }
-    }
-
-    // Save auto-build enabled status
-    await txn.delete('auto_build_enabled');
-    for (final entry in state.autoBuildEnabled.entries) {
-      await txn.insert('auto_build_enabled', {
-        'tier': entry.key,
-        'enabled': entry.value ? 1 : 0,
-      });
-    }
-
-    // Save auto-build last tick times
-    await txn.delete('auto_build_last_tick');
-    for (final entry in state.lastAutoBuildTick.entries) {
-      if (entry.value != null) {
-        await txn.insert('auto_build_last_tick', {
-          'tier': entry.key,
-          'last_tick': entry.value!.millisecondsSinceEpoch,
-        });
-      }
-    }
-
-    // Save auto-build capacity settings
-    await txn.delete('auto_build_capacity');
-    for (final entry in state.autoBuildProductCapacity.entries) {
-      await txn.insert('auto_build_capacity', {
-        'tier': entry.key,
-        'capacity': entry.value,
-      });
-    }
-
-    // Save auto-build throughput settings (Phase 8/12)
-    await txn.delete('auto_build_throughput');
-    for (final entry in state.autoBuildThroughputLevel.entries) {
-      await txn.insert('auto_build_throughput', {
-        'tier': entry.key,
-        'level': entry.value,
-      });
-    }
-
-    // Save auto-build priority queue settings
-    await txn.delete('auto_build_priority');
-    for (final entry in state.autoBuildPriorityOrder.entries) {
-      final tier = entry.key;
-      for (int i = 0; i < entry.value.length; i++) {
-        await txn.insert('auto_build_priority', {
-          'tier': tier,
-          'product_id': entry.value[i],
-          'priority_order': i,
-        });
-      }
-    }
   }
 
   /// Manually verify and fix database schema (for debugging)

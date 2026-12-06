@@ -13,6 +13,7 @@ import 'game_persistence_service.dart';
 import 'product_unlock_service.dart';
 import 'machine_buyer.dart' as machine_buyer;
 import 'machine_builder.dart' as machine_builder;
+import 'prestige_helper.dart';
 
 // Logging utility for Production.INC
 class GameLogger {
@@ -121,8 +122,13 @@ class ProductionGameService extends ChangeNotifier {
   bool _isLoaded = false;
   bool _isAppPaused = false;
   bool _isTestMode = false;
+  bool _isDisposed = false;
   int _autoBuyTickCount = 0;
+  int _orderSeq = 0;
   final Map<String, int> _materialLastPurchasedTick = {};
+
+  /// Generates a collision-free order ID even when multiple orders are created in the same tick.
+  String _nextOrderId() => '${DateTime.now().microsecondsSinceEpoch}_${++_orderSeq}';
   final StreamController<MpEarnedEvent> _mpEarnedController =
       StreamController<MpEarnedEvent>.broadcast();
 
@@ -299,6 +305,7 @@ class ProductionGameService extends ChangeNotifier {
 
       // Load saved game state
       _state = await _persistenceService.loadGameState();
+      if (_isDisposed) return;
 
       // Initialize unlock state after loading (v1.4.18)
       _initializeUnlockState();
@@ -312,11 +319,14 @@ class ProductionGameService extends ChangeNotifier {
       // Start optimized update timer (1 second for better battery life)
       _startUpdateTimer();
 
-      // Start periodic save timer (optimized for v1.4.8 - reduced frequency)
+      // Start periodic save timer (skips DB/localStorage writes when idle)
       _saveTimer = Timer.periodic(const Duration(seconds: 60), (timer) {
-        _saveGameStateOptimized();
+        if (_persistenceService.hasDirtyTables) {
+          _saveGameStateOptimized();
+        }
       });
     } catch (e) {
+      if (_isDisposed) return;
       if (kDebugMode) {
         GameLogger.error('Error loading game state', e);
       }
@@ -404,38 +414,37 @@ class ProductionGameService extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Pause all timers for battery optimization
+  /// Pause all timers for battery optimization (state is already saved on pause)
   void _pauseTimers() {
     _updateTimer?.cancel();
-    // Keep save timer running but at much lower frequency when paused (v1.4.8 optimization)
     _saveTimer?.cancel();
-    _saveTimer = Timer.periodic(const Duration(minutes: 5), (timer) {
-      if (_isAppPaused) {
-        _saveGameStateOptimized();
-      }
-    });
   }
 
   /// Resume timers when app becomes active
   void _resumeTimers() {
     _startUpdateTimer();
 
-    // Resume normal save frequency (v1.4.8 optimization)
+    // Resume normal save frequency (skips writes when nothing changed)
     _saveTimer?.cancel();
     _saveTimer = Timer.periodic(const Duration(seconds: 60), (timer) {
-      _saveGameStateOptimized();
+      if (_persistenceService.hasDirtyTables) {
+        _saveGameStateOptimized();
+      }
     });
   }
 
   @override
   void dispose() {
+    _isDisposed = true;
     _updateTimer?.cancel();
     _saveTimer?.cancel();
     _mpEarnedController.close();
     if (!_isTestMode) {
-      unawaited(_saveGameState()); // Save one final time before disposing (except in test mode)
+      // Close SQLite only after the final save finishes so the transaction isn't cut short
+      unawaited(_saveGameState().whenComplete(_persistenceService.dispose));
+    } else {
+      unawaited(_persistenceService.dispose());
     }
-    unawaited(_persistenceService.dispose());
     super.dispose();
   }
 
@@ -762,12 +771,14 @@ class ProductionGameService extends ChangeNotifier {
 
       // Log speed bonus if machines are present (v1.5.0)
       if (kDebugMode) {
-        final product = GameData.products.firstWhere((p) => p.id == productId);
-        final baseTime = product.productionTimeSeconds;
-        final adjustedTime = getAdjustedProductionTime(productId, baseTime);
-        if ((baseTime - adjustedTime).abs() > 0.01) {
-          final speedMultiplier = baseTime / adjustedTime;
-          GameLogger.info('⚡ Build speed bonus: $productId - ${baseTime}s → ${adjustedTime.toStringAsFixed(1)}s (${speedMultiplier.toStringAsFixed(2)}x faster)');
+        final product = GameData.getProduct(productId);
+        if (product != null) {
+          final baseTime = product.productionTimeSeconds;
+          final adjustedTime = getAdjustedProductionTime(productId, baseTime);
+          if ((baseTime - adjustedTime).abs() > 0.01) {
+            final speedMultiplier = baseTime / adjustedTime;
+            GameLogger.info('⚡ Build speed bonus: $productId - ${baseTime}s → ${adjustedTime.toStringAsFixed(1)}s (${speedMultiplier.toStringAsFixed(2)}x faster)');
+          }
         }
       }
 
@@ -899,9 +910,9 @@ class ProductionGameService extends ChangeNotifier {
         newProducts.remove(productId);
       }
 
-      // Create shipping order (use microseconds for unique ID)
+      // Create shipping order with collision-free ID
       final shippingOrder = ShippingOrder(
-        id: DateTime.now().microsecondsSinceEpoch.toString(),
+        id: _nextOrderId(),
         items: [ShippingItem(productId: productId, quantity: quantity)],
         startTime: DateTime.now(),
         totalShippingTime: totalShippingTime,
@@ -944,29 +955,12 @@ class ProductionGameService extends ChangeNotifier {
   /// Actual Shipping Time = Base Transit Time / (Fleet Speed Multiplier * Tech Multipliers)
   double calculateManifestShippingTime() {
     if (_stagedManifest.isEmpty) return 0.0;
-
-    double maxBaseTime = 0.0;
-    int totalUnits = 0;
-
-    for (final entry in _stagedManifest.entries) {
-      try {
-        final product = GameData.products.firstWhere((p) => p.id == entry.key);
-        if (product.baseShippingTimeSeconds > maxBaseTime) {
-          maxBaseTime = product.baseShippingTimeSeconds;
-        }
-        totalUnits += entry.value;
-      } catch (_) {}
-    }
-
-    if (totalUnits <= 0) return 0.0;
-
-    final baseTransitTime = maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
-
     final fleet = currentFleetTier;
-    final double effectiveSpeedMultiplier =
-        fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-
-    return (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
+    return calculateConsolidatedTransitTime(
+      items: _stagedManifest,
+      effectiveSpeedMultiplier:
+          fleet.speedMultiplier * _state.logisticsSpeedMultiplier,
+    );
   }
 
   /// Adds a quantity of product to the staged manifest.
@@ -1123,18 +1117,13 @@ class ProductionGameService extends ChangeNotifier {
       return false;
     }
 
-    double maxBaseTime = 0.0;
-    int totalUnits = 0;
     double totalRevenue = 0.0;
     final shippingItems = <ShippingItem>[];
     final newProducts = Map<String, int>.from(_state.products);
 
     for (final entry in clampedManifest.entries) {
-      final product = GameData.products.firstWhere((p) => p.id == entry.key);
-      if (product.baseShippingTimeSeconds > maxBaseTime) {
-        maxBaseTime = product.baseShippingTimeSeconds;
-      }
-      totalUnits += entry.value;
+      final product = GameData.getProduct(entry.key);
+      if (product == null) continue;
       totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       shippingItems.add(ShippingItem(productId: entry.key, quantity: entry.value));
 
@@ -1146,16 +1135,15 @@ class ProductionGameService extends ChangeNotifier {
       }
     }
 
-    final baseTransitTime = maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
     final fleet = currentFleetTier;
-    final double effectiveSpeedMultiplier =
-        fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-
-    final totalShippingTime =
-        (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
+    final totalShippingTime = calculateConsolidatedTransitTime(
+      items: clampedManifest,
+      effectiveSpeedMultiplier:
+          fleet.speedMultiplier * _state.logisticsSpeedMultiplier,
+    );
 
     final shippingOrder = ShippingOrder(
-      id: DateTime.now().microsecondsSinceEpoch.toString(),
+      id: _nextOrderId(),
       items: shippingItems,
       startTime: DateTime.now(),
       totalShippingTime: totalShippingTime,
@@ -1527,21 +1515,8 @@ class ProductionGameService extends ChangeNotifier {
       // Build product recipes map
       final productRecipes = <String, Map<String, int>>{};
       for (final productId in productOrder) {
-        final product = GameData.products.firstWhere(
-          (p) => p.id == productId,
-          orElse: () => Product(
-            id: productId,
-            name: productId,
-            description: '',
-            sellPrice: 0,
-            emoji: '❓',
-            requiredMaterials: {},
-            productionTimeSeconds: 0,
-            baseShippingTimeSeconds: 0,
-            levelId: ProductLevel.basicParts,
-          ),
-        );
-        productRecipes[productId] = product.requiredMaterials;
+        final product = GameData.getProduct(productId);
+        productRecipes[productId] = product?.requiredMaterials ?? const {};
       }
       
       // Get unlocked products for this tier
@@ -1759,20 +1734,18 @@ class ProductionGameService extends ChangeNotifier {
           
           if (builtCount > 0) {
             // Find product info for production time
-            final product = GameData.products.firstWhere(
-              (p) => p.id == productId,
-              orElse: () => Product(
-                id: productId,
-                name: productId,
-                description: '',
-                sellPrice: 0,
-                emoji: '❓',
-                requiredMaterials: {},
-                productionTimeSeconds: 1,
-                baseShippingTimeSeconds: 0,
-                levelId: ProductLevel.basicParts,
-              ),
-            );
+            final product = GameData.getProduct(productId) ??
+                Product(
+                  id: productId,
+                  name: productId,
+                  description: '',
+                  sellPrice: 0,
+                  emoji: '❓',
+                  requiredMaterials: const {},
+                  productionTimeSeconds: 1,
+                  baseShippingTimeSeconds: 0,
+                  levelId: ProductLevel.basicParts,
+                );
             
             // Track the latest end time for this product line to chain batches sequentially
             final existingTasks = newProductions
@@ -2177,20 +2150,13 @@ class ProductionGameService extends ChangeNotifier {
         return;
       }
 
-      double maxBaseTime = 0.0;
       int totalUnits = 0;
       double totalRevenue = 0.0;
       final shippingItems = <ShippingItem>[];
       final newProducts = Map<String, int>.from(_state.products);
 
       for (final entry in batch.entries) {
-        final product = GameData.products.firstWhere(
-          (p) => p.id == entry.key,
-          orElse: () => GameData.products.first,
-        );
-        if (product.baseShippingTimeSeconds > maxBaseTime) {
-          maxBaseTime = product.baseShippingTimeSeconds;
-        }
+        final product = GameData.getProduct(entry.key) ?? GameData.products.first;
         totalUnits += entry.value;
         totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
         shippingItems.add(
@@ -2205,15 +2171,13 @@ class ProductionGameService extends ChangeNotifier {
         }
       }
 
-      final baseTransitTime =
-          maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
-      final double effectiveSpeedMultiplier =
-          fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
+      final totalShippingTime = calculateConsolidatedTransitTime(
+        items: batch,
+        effectiveSpeedMultiplier:
+            fleet.speedMultiplier * _state.logisticsSpeedMultiplier,
+      );
 
-      final totalShippingTime =
-          (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
-
-      final orderId = DateTime.now().microsecondsSinceEpoch.toString();
+      final orderId = _nextOrderId();
       final shippingOrder = ShippingOrder(
         id: orderId,
         items: shippingItems,
@@ -2439,28 +2403,20 @@ class ProductionGameService extends ChangeNotifier {
         );
       }
 
-      double maxBaseTime = 0.0;
       int totalUnits = 0;
       double totalRevenue = 0.0;
 
       for (final entry in batch.entries) {
-        final product = GameData.products.firstWhere(
-          (p) => p.id == entry.key,
-          orElse: () => GameData.products.first,
-        );
-        if (product.baseShippingTimeSeconds > maxBaseTime) {
-          maxBaseTime = product.baseShippingTimeSeconds;
-        }
+        final product = GameData.getProduct(entry.key) ?? GameData.products.first;
         totalUnits += entry.value;
         totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       }
 
-      final baseTransitTime =
-          maxBaseTime * math.sqrt(1.0 + 0.04 * (totalUnits - 1));
-      final double effectiveSpeedMultiplier =
-          fleet.speedMultiplier * _state.logisticsSpeedMultiplier;
-      final totalShippingTime =
-          (baseTransitTime / effectiveSpeedMultiplier).clamp(1.0, 86400.0);
+      final totalShippingTime = calculateConsolidatedTransitTime(
+        items: batch,
+        effectiveSpeedMultiplier:
+            fleet.speedMultiplier * _state.logisticsSpeedMultiplier,
+      );
 
       return AutoSellNextAction(
         actionType: AutoSellActionType.batchDispatch,
@@ -3156,6 +3112,7 @@ class ProductionGameService extends ChangeNotifier {
     newPreferences[productId] = quantity;
 
     _state = _state.copyWith(buildQuantityPreferences: newPreferences);
+    _persistenceService.markDirty('preferences');
     notifyListeners();
     _saveGameStateOptimized();
   }
@@ -3199,6 +3156,7 @@ class ProductionGameService extends ChangeNotifier {
     newPreferences[materialId] = quantity;
 
     _state = _state.copyWith(buyQuantityPreferences: newPreferences);
+    _persistenceService.markDirty('preferences');
     notifyListeners();
     _saveGameStateOptimized();
   }
@@ -3226,6 +3184,7 @@ class ProductionGameService extends ChangeNotifier {
     newPreferences[productId] = quantity;
 
     _state = _state.copyWith(sellQuantityPreferences: newPreferences);
+    _persistenceService.markDirty('preferences');
     notifyListeners();
     _saveGameStateOptimized();
   }
@@ -3985,22 +3944,7 @@ class ProductionGameService extends ChangeNotifier {
       
       final currentAmount = _state.products[productId] ?? 0;
       if (currentAmount < capacity) {
-        // Find the product name from game data
-        final product = GameData.products.firstWhere(
-          (p) => p.id == productId,
-          orElse: () => Product(
-            id: productId,
-            name: productId,
-            description: '',
-            sellPrice: 0,
-            emoji: '❓',
-            requiredMaterials: {},
-            productionTimeSeconds: 0,
-            baseShippingTimeSeconds: 0,
-            levelId: ProductLevel.basicParts,
-          ),
-        );
-        return product.name;
+        return GameData.getProduct(productId)?.name ?? productId;
       }
     }
     
@@ -4010,8 +3954,8 @@ class ProductionGameService extends ChangeNotifier {
 
   /// Map a productId to its auto-build tier key ('basicParts', 'intermediate', 'complex', 'retail')
   String? getTierKeyForProduct(String productId) {
-    try {
-      final product = GameData.products.firstWhere((p) => p.id == productId);
+    final product = GameData.getProduct(productId);
+    if (product != null) {
       switch (product.levelId) {
         case ProductLevel.basicParts:
           return 'basicParts';
@@ -4024,14 +3968,13 @@ class ProductionGameService extends ChangeNotifier {
         default:
           return null;
       }
-    } catch (_) {
-      for (final entry in AutoBuildConstants.productOrderByTier.entries) {
-        if (entry.value.contains(productId)) {
-          return entry.key;
-        }
-      }
-      return null;
     }
+    for (final entry in AutoBuildConstants.productOrderByTier.entries) {
+      if (entry.value.contains(productId)) {
+        return entry.key;
+      }
+    }
+    return null;
   }
 
   /// Get list of pinned product IDs for a tier (in priority order)
@@ -5041,8 +4984,8 @@ class ProductionGameService extends ChangeNotifier {
       // Calculate shipping time
       final totalShippingTime = _calculateContractShippingTime(contract);
 
-      // Create shipping order
-      final orderId = DateTime.now().microsecondsSinceEpoch.toString();
+      // Create shipping order with collision-free ID
+      final orderId = _nextOrderId();
       final shippingItems = contract.requiredProducts.entries
           .map((e) => ShippingItem(productId: e.key, quantity: e.value))
           .toList();
@@ -5357,64 +5300,9 @@ class ProductionGameService extends ChangeNotifier {
       return false;
     }
 
-    final awardedShares = _state.pendingGoldenShares;
-    final newGoldenShares = _state.goldenShares + awardedShares;
-    final newLifetimeShares = _state.lifetimeGoldenShares + awardedShares;
-    final newPrestigeCount = _state.prestigeCount + 1;
-    final newLifetimeUnits = _state.lifetimeUnitsShipped + _state.currentRunUnitsShipped;
-    final newLifetimeRev = _state.lifetimeRevenue + _state.currentRunRevenue;
-    final startingCash = _state.hasPrestigePerk(PrestigeConstants.perkAngelSeedCapital)
-        ? PrestigeConstants.angelSeedCapitalAmount
-        : 100.0;
-
-    // Build the reset game state preserving persistent prestige stats and unlocked perks
-    var newState = GameState(
-      money: startingCash,
-      materials: const {},
-      products: const {},
-      activeProductions: const [],
-      activeShippingOrders: const [],
-      shippingHistory: const [],
-      machines: const {},
-      buildQuantityPreferences: _state.buildQuantityPreferences,
-      buyQuantityPreferences: _state.buyQuantityPreferences,
-      sellQuantityPreferences: _state.sellQuantityPreferences,
-      unlockedProducts: const {},
-      productUnlockStatus: const {},
-      autoBuyMachinesOwned: 0,
-      autoBuyEnabled: false,
-      lastAutoBuyTick: null,
-      autoBuyResourceCapacity: 10,
-      autoBuildMachinesOwned: const {},
-      autoBuildEnabled: const {},
-      lastAutoBuildTick: const {},
-      autoBuildProductCapacity: const {},
-      factoryTier: 1,
-      fleetTier: 1,
-      clientReputation: _state.clientReputation,
-      corporateContracts: const [],
-      milestonePoints: 0,
-      totalMilestonePointsEarned: 0,
-      completedMilestones: const {},
-      highestPhaseCompleted: 0,
-      upgradeLevels: const {},
-      industryMasteryXp: _state.industryMasteryXp,
-      claimedMasteryMpLevels: _state.claimedMasteryMpLevels,
-      prestigeCount: newPrestigeCount,
-      goldenShares: newGoldenShares,
-      lifetimeGoldenShares: newLifetimeShares,
-      lifetimeRevenue: newLifetimeRev,
-      lifetimeUnitsShipped: newLifetimeUnits,
-      unlockedPrestigePerks: Set<String>.from(_state.unlockedPrestigePerks),
-      redeemedCodes: _state.redeemedCodes,
-    );
-
-    // Recompute unlocked products based on new reset state (tier 1, no research, but may have prototype blueprints if perk owned)
-    ProductUnlockService.clearCache();
-    final initialUnlocked = ProductUnlockService.getAllUnlockedProducts(newState);
-    newState = newState.copyWith(unlockedProducts: initialUnlocked);
-
-    _state = newState;
+    final result = buildPostIpoGameState(_state);
+    _state = result.state;
+    _stagedManifest.clear();
 
     // Reset persistence
     if (!_isTestMode) {
@@ -5425,7 +5313,7 @@ class ProductionGameService extends ChangeNotifier {
 
     if (kDebugMode) {
       GameLogger.info(
-        '🔔 IPO Complete! Awarded $awardedShares Golden Shares. Total: $newGoldenShares. Starting Cash: \$$startingCash.',
+        '🔔 IPO Complete! Awarded ${result.awardedShares} Golden Shares. Total: ${_state.goldenShares}. Starting Cash: \$${result.startingCash}.',
       );
     }
 

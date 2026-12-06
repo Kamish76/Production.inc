@@ -32,7 +32,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -433,7 +433,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -672,7 +672,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -811,7 +811,7 @@ void main() {
       final duplicateResult = gameService.redeemCode('PRODUCTION2026');
       expect(duplicateResult.status, equals(RedeemCodeResult.alreadyRedeemed));
 
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -907,7 +907,7 @@ void main() {
       expect(completedContract.status, equals(ContractStatus.completed));
       expect(gameService.state.clientReputation['apex_robotics'], greaterThanOrEqualTo(25));
 
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -940,7 +940,7 @@ void main() {
       await gameService.resetDatabase();
       expect(gameService.isDeveloperModeUnlocked, isFalse);
 
-      await gameService.dispose();
+      gameService.dispose();
       final dbPath = await sqflite.getDatabasesPath();
       final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
       await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -988,7 +988,7 @@ void main() {
       GamePersistenceService.initializeDatabaseFactory(testDatabaseName: testDbName);
       final gameService = ProductionGameService(testMode: true);
       addTearDown(() async {
-        await gameService.dispose();
+        gameService.dispose();
         final dbPath = await sqflite.getDatabasesPath();
         final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
         await sqflite.databaseFactory.deleteDatabase(fullPath);
@@ -1100,7 +1100,7 @@ void main() {
       GamePersistenceService.initializeDatabaseFactory(testDatabaseName: testDbName);
       final gameService = ProductionGameService(testMode: true);
       addTearDown(() async {
-        await gameService.dispose();
+        gameService.dispose();
         final dbPath = await sqflite.getDatabasesPath();
         final fullPath = [dbPath, testDbName].join(Platform.pathSeparator);
         await sqflite.databaseFactory.deleteDatabase(fullPath);

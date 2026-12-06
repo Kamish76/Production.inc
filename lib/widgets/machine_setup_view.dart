@@ -16,6 +16,16 @@ class MachineSetupView extends StatefulWidget {
     this.isBottomSheet = false,
   });
 
+  /// Displays [MachineSetupView] inside a modal bottom sheet.
+  static Future<void> showSheet(BuildContext context) {
+    return showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (context) => const MachineSetupView(isBottomSheet: true),
+    );
+  }
+
   @override
   State<MachineSetupView> createState() => _MachineSetupViewState();
 }
