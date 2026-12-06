@@ -503,13 +503,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
             width: double.infinity,
             child: ElevatedButton.icon(
               onPressed: () async {
-                await gameService.saveGame();
+                final saved = await gameService.saveGame();
                 if (context.mounted) {
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('✅ Game saved successfully!'),
-                      backgroundColor: Colors.green,
-                      duration: Duration(seconds: 2),
+                    SnackBar(
+                      content: Text(
+                        saved
+                            ? '✅ Game saved successfully!'
+                            : '❌ Failed to save game. Please try again.',
+                      ),
+                      backgroundColor: saved ? Colors.green : Colors.red,
+                      duration: const Duration(seconds: 2),
                     ),
                   );
                 }
