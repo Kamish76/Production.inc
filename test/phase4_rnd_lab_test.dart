@@ -286,5 +286,70 @@ void main() {
       expect(formatCompactCurrency(1500000000.0), '\$1.5B');
       expect(formatCompactCurrency(-2500.0), '-\$2.5k');
     });
+
+    test('Auto-Buy skips locked Tier 3/4 materials and getNextMaterialToBuy respects tier lock', () {
+      gameService.testSetState(
+        gameService.state.copyWith(
+          money: 50000.0,
+          autoBuyMachinesOwned: 1,
+          autoBuyEnabled: true,
+          autoBuyResourceCapacity: 10,
+          materials: {
+            'cardboard': 10,
+            'plastic': 10,
+            'basic_metals': 10,
+            'glass': 10,
+            'advanced_metals': 10,
+          },
+        ),
+      );
+
+      // In Tier 1, lithium and carbon_composite are locked so all unlocked materials are at cap
+      expect(gameService.getNextMaterialToBuy(), 'All at cap');
+    });
+
+    test('compact_palletizing reduces effective fleet payload for Basic/Intermediate parts', () async {
+      await gameService.setFactoryTierForDev(3);
+      gameService.devAddMilestonePoints(10);
+      await gameService.purchaseUpgrade('high_speed_stamping');
+      await gameService.purchaseUpgrade('lean_scrap_recovery');
+      await gameService.purchaseUpgrade('compact_palletizing'); // 0.75x payload
+      await gameService.purchaseUpgrade('compact_palletizing'); // 0.50x payload
+
+      gameService.testSetState(
+        gameService.state.copyWith(
+          fleetTier: 2, // maxPayloadUnits = 60, maxUnitsPerType = 20, maxVarieties = 4
+          products: {'box': 20, 'wires': 20, 'circuits': 20, 'gears': 20},
+        ),
+      );
+
+      // 80 raw units (4x20) exceeds 60 without compression, but compresses to 40/60 with 0.50x
+      expect(gameService.addToManifest('box', 20), isTrue);
+      expect(gameService.addToManifest('wires', 20), isTrue);
+      expect(gameService.addToManifest('circuits', 20), isTrue);
+      expect(gameService.addToManifest('gears', 20), isTrue);
+      expect(gameService.manifestTotalUnits, 80);
+      expect(gameService.manifestEffectivePayloadUnits, 40);
+    });
+
+    test('b2b_dispatch_desk immediately populates new B2B contract slot and brand_equity updates manifestTotalRevenue', () async {
+      await gameService.setFactoryTierForDev(2);
+      gameService.devAddMilestonePoints(5);
+      await gameService.purchaseUpgrade('factory_expansion');
+      await gameService.purchaseUpgrade('b2b_dispatch_desk');
+
+      final availableCount = gameService.state.corporateContracts
+          .where((c) => c.status == ContractStatus.available)
+          .length;
+      expect(availableCount, 2); // 1 base + 1 from b2b_dispatch_desk
+
+      // Test brand_equity reflected in manifestTotalRevenue
+      await gameService.purchaseUpgrade('brand_equity'); // +20% retail
+      gameService.testSetState(
+        gameService.state.copyWith(products: {'speaker': 5}),
+      );
+      expect(gameService.addToManifest('speaker', 1), isTrue);
+      expect(gameService.manifestTotalRevenue, closeTo(146.0 * 1.20, 0.01));
+    });
   });
 }

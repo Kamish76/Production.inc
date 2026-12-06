@@ -2066,6 +2066,38 @@ class GamePersistenceService {
         ...state.toJson(),
         'corporateContracts':
             state.corporateContracts.map((c) => c.toMap()).toList(),
+        'activeProductions': state.activeProductions
+            .map((t) => {
+                  'id': t.id,
+                  'productId': t.productId,
+                  'startTime': t.startTime.millisecondsSinceEpoch,
+                  'durationSeconds': t.durationSeconds,
+                  'quantity': t.quantity,
+                  'isQueued': t.isQueued,
+                })
+            .toList(),
+        'activeShippingOrders': state.activeShippingOrders
+            .map((o) => {
+                  'id': o.id,
+                  'items': o.items
+                      .map((i) => {'productId': i.productId, 'quantity': i.quantity})
+                      .toList(),
+                  'startTime': o.startTime.millisecondsSinceEpoch,
+                  'totalShippingTime': o.totalShippingTime,
+                  'totalRevenue': o.totalRevenue,
+                  'contractId': o.contractId,
+                })
+            .toList(),
+        'shippingHistory': state.shippingHistory
+            .map((h) => {
+                  'id': h.id,
+                  'items': h.items
+                      .map((i) => {'productId': i.productId, 'quantity': i.quantity})
+                      .toList(),
+                  'completedTime': h.completedTime.millisecondsSinceEpoch,
+                  'totalRevenue': h.totalRevenue,
+                })
+            .toList(),
       };
       await prefs.setString(_webSaveKey, jsonEncode(payload));
       _dirtyTables.clear();
@@ -2096,7 +2128,67 @@ class GamePersistenceService {
               ?.map((e) => CorporateContract.fromMap(e as Map<String, dynamic>))
               .toList() ??
           const <CorporateContract>[];
-      return loaded.copyWith(corporateContracts: contracts);
+
+      final rawProductions = map['activeProductions'] as List<dynamic>?;
+      final productions = rawProductions?.map((e) {
+            final m = e as Map<String, dynamic>;
+            return ProductionTask(
+              id: m['id'] as String,
+              productId: m['productId'] as String,
+              startTime:
+                  DateTime.fromMillisecondsSinceEpoch(m['startTime'] as int),
+              durationSeconds: (m['durationSeconds'] as num).toDouble(),
+              quantity: (m['quantity'] as num).toInt(),
+              isQueued: (m['isQueued'] as bool?) ?? false,
+            );
+          }).toList() ??
+          const <ProductionTask>[];
+
+      List<ShippingItem> parseItems(List<dynamic>? rawList) {
+        if (rawList == null) return const [];
+        return rawList.map((e) {
+          final item = e as Map<String, dynamic>;
+          return ShippingItem(
+            productId: item['productId'] as String,
+            quantity: (item['quantity'] as num).toInt(),
+          );
+        }).toList();
+      }
+
+      final rawShipping = map['activeShippingOrders'] as List<dynamic>?;
+      final shippingOrders = rawShipping?.map((e) {
+            final m = e as Map<String, dynamic>;
+            return ShippingOrder(
+              id: m['id'] as String,
+              items: parseItems(m['items'] as List<dynamic>?),
+              startTime:
+                  DateTime.fromMillisecondsSinceEpoch(m['startTime'] as int),
+              totalShippingTime: (m['totalShippingTime'] as num).toDouble(),
+              totalRevenue: (m['totalRevenue'] as num).toDouble(),
+              contractId: m['contractId'] as String?,
+            );
+          }).toList() ??
+          const <ShippingOrder>[];
+
+      final rawHistory = map['shippingHistory'] as List<dynamic>?;
+      final history = rawHistory?.map((e) {
+            final m = e as Map<String, dynamic>;
+            return ShippingHistory(
+              id: m['id'] as String,
+              items: parseItems(m['items'] as List<dynamic>?),
+              completedTime: DateTime.fromMillisecondsSinceEpoch(
+                  m['completedTime'] as int),
+              totalRevenue: (m['totalRevenue'] as num).toDouble(),
+            );
+          }).toList() ??
+          const <ShippingHistory>[];
+
+      return loaded.copyWith(
+        corporateContracts: contracts,
+        activeProductions: productions,
+        activeShippingOrders: shippingOrders,
+        shippingHistory: history,
+      );
     } catch (e) {
       if (kDebugMode) {
         print('Web load error: $e');

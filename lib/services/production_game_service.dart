@@ -211,13 +211,41 @@ class ProductionGameService extends ChangeNotifier {
   int get manifestVarietyCount => _stagedManifest.length;
   int getStagedQuantity(String productId) => _stagedManifest[productId] ?? 0;
 
+  /// Effective unit sell price factoring Retail Brand & Vertical Integration upgrades
+  double _effectiveUnitSellPrice(Product product) {
+    final mult = product.levelId == ProductLevel.retail
+        ? _state.retailSellMultiplier
+        : (1.0 + _state.verticalIntegrationBonus);
+    return product.sellPrice * mult;
+  }
+
+  /// Effective fleet payload footprint factoring OEM Compact Palletizing
+  int _effectivePayloadUnits(String productId, int quantity) {
+    if (quantity <= 0) return 0;
+    final product = GameData.getProduct(productId);
+    if (product != null &&
+        (product.levelId == ProductLevel.basicParts ||
+            product.levelId == ProductLevel.intermediate)) {
+      return math.max(1, (quantity * _state.oemPayloadCompressionFactor).ceil());
+    }
+    return quantity;
+  }
+
+  int get manifestEffectivePayloadUnits {
+    int total = 0;
+    for (final entry in _stagedManifest.entries) {
+      total += _effectivePayloadUnits(entry.key, entry.value);
+    }
+    return total;
+  }
+
   double get manifestTotalRevenue {
     double total = 0.0;
     for (final entry in _stagedManifest.entries) {
-      try {
-        final product = GameData.products.firstWhere((p) => p.id == entry.key);
-        total += product.sellPrice * entry.value;
-      } catch (_) {}
+      final product = GameData.getProduct(entry.key);
+      if (product != null) {
+        total += _effectiveUnitSellPrice(product) * entry.value;
+      }
     }
     return total;
   }
@@ -792,8 +820,9 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      // Check for carrier payload capacity and single-type limit (Phase 10)
+      // Check for carrier payload capacity and single-type limit (Phase 10 + Compact Palletizing)
       final fleet = GameData.getFleetTier(_state.fleetTier);
+      final effectivePayload = _effectivePayloadUnits(productId, quantity);
       if (quantity > fleet.maxUnitsPerType) {
         if (kDebugMode) {
           GameLogger.warning(
@@ -803,10 +832,10 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      if (quantity > fleet.maxPayloadUnits) {
+      if (effectivePayload > fleet.maxPayloadUnits) {
         if (kDebugMode) {
           GameLogger.warning(
-            'Sell quantity exceeds carrier payload capacity: $quantity > ${fleet.maxPayloadUnits} (${fleet.name})',
+            'Sell quantity exceeds carrier payload capacity: $effectivePayload > ${fleet.maxPayloadUnits} (${fleet.name})',
           );
         }
         return false;
@@ -843,10 +872,7 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      final priceMult = product.levelId == ProductLevel.retail
-          ? _state.retailSellMultiplier
-          : (1.0 + _state.verticalIntegrationBonus);
-      final totalRevenue = product.sellPrice * priceMult * quantity;
+      final totalRevenue = _effectiveUnitSellPrice(product) * quantity;
 
       // Validate revenue calculation
       if (totalRevenue <= 0) {
@@ -959,8 +985,10 @@ class ProductionGameService extends ChangeNotifier {
       return false;
     }
 
-    // Total payload capacity check
-    if (manifestTotalUnits + quantity > fleet.maxPayloadUnits) {
+    // Total payload capacity check (respects OEM Compact Palletizing)
+    final addedPayload = _effectivePayloadUnits(productId, currentStaged + quantity) -
+        _effectivePayloadUnits(productId, currentStaged);
+    if (manifestEffectivePayloadUnits + addedPayload > fleet.maxPayloadUnits) {
       return false;
     }
 
@@ -993,7 +1021,9 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     final currentStaged = _stagedManifest[productId] ?? 0;
-    final newTotalPayload = manifestTotalUnits - currentStaged + newQuantity;
+    final otherPayload =
+        manifestEffectivePayloadUnits - _effectivePayloadUnits(productId, currentStaged);
+    final newTotalPayload = otherPayload + _effectivePayloadUnits(productId, newQuantity);
     if (newTotalPayload > fleet.maxPayloadUnits) return false;
 
     final available = state.getProductCount(productId);
@@ -1016,10 +1046,19 @@ class ProductionGameService extends ChangeNotifier {
     }
 
     final currentStaged = _stagedManifest[productId] ?? 0;
-    final remainingPayload = fleet.maxPayloadUnits - (manifestTotalUnits - currentStaged);
+    final otherPayload =
+        manifestEffectivePayloadUnits - _effectivePayloadUnits(productId, currentStaged);
+    final remainingPayloadUnits = math.max(0, fleet.maxPayloadUnits - otherPayload);
+    final prod = GameData.getProduct(productId);
+    final isCompressible = prod != null &&
+        (prod.levelId == ProductLevel.basicParts ||
+            prod.levelId == ProductLevel.intermediate);
+    final maxFromPayload = isCompressible && _state.oemPayloadCompressionFactor > 0
+        ? (remainingPayloadUnits / _state.oemPayloadCompressionFactor).floor()
+        : remainingPayloadUnits;
     final maxPerType = fleet.maxUnitsPerType;
 
-    final maxPossible = [available, maxPerType, remainingPayload].reduce(math.min);
+    final maxPossible = [available, maxPerType, maxFromPayload].reduce(math.min);
     if (maxPossible > 0) {
       _stagedManifest[productId] = maxPossible;
       notifyListeners();
@@ -1086,10 +1125,7 @@ class ProductionGameService extends ChangeNotifier {
         maxBaseTime = product.baseShippingTimeSeconds;
       }
       totalUnits += entry.value;
-      final priceMult = product.levelId == ProductLevel.retail
-          ? _state.retailSellMultiplier
-          : (1.0 + _state.verticalIntegrationBonus);
-      totalRevenue += product.sellPrice * priceMult * entry.value;
+      totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       shippingItems.add(ShippingItem(productId: entry.key, quantity: entry.value));
 
       final remaining = (newProducts[entry.key] ?? 0) - entry.value;
@@ -1350,8 +1386,10 @@ class ProductionGameService extends ChangeNotifier {
       }
     }
 
-    // Prioritize demanded and most depleted materials first to eliminate bottleneck starvation
-    final effectiveResourceOrder = List<String>.from(AutoBuyConstants.resourceOrder);
+    // Prioritize demanded and most depleted unlocked materials first
+    final effectiveResourceOrder = AutoBuyConstants.resourceOrder
+        .where((id) => ProductUnlockService.isMaterialUnlocked(id, _state))
+        .toList();
     effectiveResourceOrder.sort((a, b) {
       final aDemanded = demandedMaterials.contains(a) ? 0 : 1;
       final bDemanded = demandedMaterials.contains(b) ? 0 : 1;
@@ -2144,10 +2182,7 @@ class ProductionGameService extends ChangeNotifier {
           maxBaseTime = product.baseShippingTimeSeconds;
         }
         totalUnits += entry.value;
-        final priceMult = product.levelId == ProductLevel.retail
-            ? _state.retailSellMultiplier
-            : (1.0 + _state.verticalIntegrationBonus);
-        totalRevenue += product.sellPrice * priceMult * entry.value;
+        totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
         shippingItems.add(
           ShippingItem(productId: entry.key, quantity: entry.value),
         );
@@ -2407,7 +2442,7 @@ class ProductionGameService extends ChangeNotifier {
           maxBaseTime = product.baseShippingTimeSeconds;
         }
         totalUnits += entry.value;
-        totalRevenue += product.sellPrice * entry.value;
+        totalRevenue += _effectiveUnitSellPrice(product) * entry.value;
       }
 
       final baseTransitTime =
@@ -3792,8 +3827,9 @@ class ProductionGameService extends ChangeNotifier {
       return null;
     }
     
-    // Check each resource in order to find the first one below cap
+    // Check each unlocked resource in order to find the first one below cap
     for (final resourceId in AutoBuyConstants.resourceOrder) {
+      if (!ProductUnlockService.isMaterialUnlocked(resourceId, _state)) continue;
       final currentAmount = _state.materials[resourceId] ?? 0;
       if (currentAmount < _state.autoBuyResourceCapacity) {
         // Find the material name from game data
@@ -5248,6 +5284,10 @@ class ProductionGameService extends ChangeNotifier {
       milestonePoints: _state.milestonePoints - cost,
       upgradeLevels: newLevels,
     );
+
+    if (upgradeId == 'b2b_dispatch_desk' && _state.maxContractSlots > 0) {
+      _checkAndGenerateInitialContracts();
+    }
 
     _persistenceService.markDirty('upgrade_levels');
     _persistenceService.markDirty('game_state');
