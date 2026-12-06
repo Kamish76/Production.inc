@@ -4,14 +4,23 @@ import '../models/game_models.dart';
 import '../services/production_game_service.dart';
 
 /// Card widget that displays the current factory tier, next tier upgrade
-/// requirements, and the full roadmap of factory expansion licenses.
-class FactoryTierCard extends StatelessWidget {
+/// requirements, HUB Milestones (across unlocked tiers), and the full roadmap.
+class FactoryTierCard extends StatefulWidget {
   final ProductionGameService gameService;
 
   const FactoryTierCard({
     super.key,
     required this.gameService,
   });
+
+  @override
+  State<FactoryTierCard> createState() => _FactoryTierCardState();
+}
+
+class _FactoryTierCardState extends State<FactoryTierCard> {
+  int? _selectedMilestoneTier;
+
+  ProductionGameService get gameService => widget.gameService;
 
   @override
   Widget build(BuildContext context) {
@@ -185,9 +194,11 @@ class FactoryTierCard extends StatelessWidget {
     );
   }
 
-  /// Selectable HUB Milestones inside the current Factory Tier (+1 MP each)
+  /// Selectable HUB Milestones across all unlocked Factory Tiers (+1 MP each)
   Widget _buildHubMilestonesCard(BuildContext context, FactoryTier currentTier) {
-    final milestones = GameData.getMilestonesForTier(currentTier.tierNumber);
+    final viewingTier = (_selectedMilestoneTier ?? currentTier.tierNumber)
+        .clamp(1, currentTier.tierNumber);
+    final milestones = GameData.getMilestonesForTier(viewingTier);
     final state = gameService.state;
     final completedCount =
         milestones.where((m) => state.isMilestoneCompleted(m.id)).length;
@@ -208,7 +219,7 @@ class FactoryTierCard extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  'Tier ${currentTier.tierNumber} HUB Milestones ($completedCount/${milestones.length})',
+                  'Tier $viewingTier HUB Milestones ($completedCount/${milestones.length})',
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 15,
@@ -234,6 +245,56 @@ class FactoryTierCard extends StatelessWidget {
               ),
             ],
           ),
+          if (currentTier.tierNumber > 1) ...[
+            const SizedBox(height: 10),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: List.generate(currentTier.tierNumber, (idx) {
+                  final tierNum = idx + 1;
+                  final tierMilestones = GameData.getMilestonesForTier(tierNum);
+                  final done = tierMilestones
+                      .where((m) => state.isMilestoneCompleted(m.id))
+                      .length;
+                  final allDone = done == tierMilestones.length;
+                  final isSelected = tierNum == viewingTier;
+                  final chipColor = allDone
+                      ? Colors.greenAccent
+                      : (isSelected ? Colors.purpleAccent : Colors.amberAccent);
+
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: InkWell(
+                      onTap: () => setState(() => _selectedMilestoneTier = tierNum),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? chipColor.withValues(alpha: 0.22)
+                              : Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                            color: isSelected
+                                ? chipColor
+                                : chipColor.withValues(alpha: 0.3),
+                          ),
+                        ),
+                        child: Text(
+                          allDone ? 'T$tierNum ✓' : 'T$tierNum ($done/${tierMilestones.length})',
+                          style: TextStyle(
+                            color: isSelected ? chipColor : chipColor.withValues(alpha: 0.85),
+                            fontSize: 11,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           for (final m in milestones) ...[
             _buildMilestoneRow(context, m),

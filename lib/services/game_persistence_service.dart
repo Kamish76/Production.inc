@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import '../models/game_state.dart';
 import '../models/game_models.dart';
@@ -15,6 +16,8 @@ class GamePersistenceService {
   static const String _backupDatabaseName = 'production_inc_backup.db';
   static const int _databaseVersion =
       19; // Progression Overhaul: Milestones, Project Phases, Upgrade Tree, Industry Mastery
+
+  static const String _webSaveKey = 'production_inc_web_save_v1';
 
   Database? _database;
 
@@ -1744,8 +1747,12 @@ class GamePersistenceService {
     });
   }
 
-  /// Save complete game state to database
+  /// Save complete game state to database (or SharedPreferences on Web)
   Future<void> saveGameState(GameState state) async {
+    if (kIsWeb) {
+      await _saveWebState(state);
+      return;
+    }
     final db = await database;
 
     await db.transaction((txn) async {
@@ -2051,8 +2058,63 @@ class GamePersistenceService {
     }
   }
 
-  /// Load complete game state from database
+  /// Save GameState to browser localStorage via SharedPreferences
+  Future<void> _saveWebState(GameState state) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = <String, dynamic>{
+        ...state.toJson(),
+        'corporateContracts':
+            state.corporateContracts.map((c) => c.toMap()).toList(),
+      };
+      await prefs.setString(_webSaveKey, jsonEncode(payload));
+      _dirtyTables.clear();
+    } catch (e) {
+      if (kDebugMode) {
+        print('Web save error: $e');
+      }
+    }
+  }
+
+  /// Load GameState from browser localStorage via SharedPreferences
+  Future<GameState> _loadWebState() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_webSaveKey);
+      if (raw == null || raw.isEmpty) {
+        return const GameState(
+          autoBuildMachinesOwned: {},
+          autoBuildEnabled: {},
+          lastAutoBuildTick: {},
+          autoBuildProductCapacity: {},
+        );
+      }
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      final loaded = GameState.fromJson(map);
+      final rawContracts = map['corporateContracts'] as List<dynamic>?;
+      final contracts = rawContracts
+              ?.map((e) => CorporateContract.fromMap(e as Map<String, dynamic>))
+              .toList() ??
+          const <CorporateContract>[];
+      return loaded.copyWith(corporateContracts: contracts);
+    } catch (e) {
+      if (kDebugMode) {
+        print('Web load error: $e');
+      }
+      return const GameState(
+        autoBuildMachinesOwned: {},
+        autoBuildEnabled: {},
+        lastAutoBuildTick: {},
+        autoBuildProductCapacity: {},
+      );
+    }
+  }
+
+  /// Load complete game state from database (or SharedPreferences on Web)
   Future<GameState> loadGameState() async {
+    if (kIsWeb) {
+      return _loadWebState();
+    }
     final db = await database;
 
     // Load core game state first
@@ -2728,6 +2790,12 @@ class GamePersistenceService {
 
   /// Reset/clear all game data (new game)
   Future<void> resetGameData() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_webSaveKey);
+      _dirtyTables.clear();
+      return;
+    }
     final db = await database;
 
     await db.transaction((txn) async {
@@ -2778,6 +2846,10 @@ class GamePersistenceService {
 
   /// Reset run data for prestige (IPO) while preserving lifetime stats and unlocked perks
   Future<void> resetRunDataForPrestige(GameState state) async {
+    if (kIsWeb) {
+      await _saveWebState(state);
+      return;
+    }
     final db = await database;
 
     await db.transaction((txn) async {
@@ -2848,6 +2920,10 @@ class GamePersistenceService {
     GameState state, {
     bool forceFullSave = false,
   }) async {
+    if (kIsWeb) {
+      await _saveWebState(state);
+      return;
+    }
     try {
       final db = await database;
 
@@ -3234,6 +3310,7 @@ class GamePersistenceService {
   /// Manually verify and fix database schema (for debugging)
   /// Call this if you encounter "no such column" errors
   Future<void> verifyAndFixSchema() async {
+    if (kIsWeb) return;
     try {
       final db = await database;
       if (kDebugMode) {
@@ -3254,6 +3331,12 @@ class GamePersistenceService {
   /// Force a complete database reset (WARNING: Deletes all data!)
   /// Use only for development or when database is corrupted beyond repair
   Future<void> resetDatabase() async {
+    if (kIsWeb) {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_webSaveKey);
+      _dirtyTables.clear();
+      return;
+    }
     try {
       if (kDebugMode) {
         print('=== RESETTING DATABASE (ALL DATA WILL BE LOST) ===');

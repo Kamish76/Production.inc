@@ -1,9 +1,12 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game1/constants/game_constants.dart';
 import 'package:game1/models/game_data.dart';
 import 'package:game1/models/game_models.dart';
+import 'package:game1/models/game_state.dart';
 import 'package:game1/services/production_game_service.dart';
 import 'package:game1/services/product_unlock_service.dart';
+import 'package:game1/widgets/factory_tier_card.dart';
 import 'test_utils.dart';
 
 void main() {
@@ -211,6 +214,66 @@ void main() {
       expect(gameService.state.getReputation('apex_telecom'), 250);
       expect(gameService.state.getIndustryMasteryXp(IndustryBranch.consumerTech), 350);
       expect(gameService.state.getIndustryMasteryLevel(IndustryBranch.consumerTech), 2);
+    });
+
+    testWidgets('FactoryTierCard allows switching back to earlier-tier HUB milestones', (tester) async {
+      await gameService.setFactoryTierForDev(2);
+      gameService.testSetState(
+        gameService.state.copyWith(products: {'box': 20}),
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: FactoryTierCard(gameService: gameService),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // Switch to Tier 1 milestone chip
+      await tester.tap(find.text('T1 (0/3)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Tier 1 HUB Milestones (0/3)'), findsOneWidget);
+      expect(find.text('Packaging Line (+1 MP)'), findsOneWidget);
+
+      await tester.tap(find.text('Deliver').first);
+      await tester.pumpAndSettle();
+
+      expect(gameService.state.isMilestoneCompleted('t1_packaging'), isTrue);
+      expect(gameService.state.milestonePoints, 1);
+    });
+
+    test('GameState JSON round-trip preserves progression & mastery for Web storage', () {
+      const original = GameState(
+        money: 1234.5,
+        factoryTier: 3,
+        milestonePoints: 7,
+        totalMilestonePointsEarned: 10,
+        completedMilestones: {'t1_packaging', 't2_logistics'},
+        highestPhaseCompleted: 1,
+        upgradeLevels: {'high_speed_stamping': 2},
+        industryMasteryXp: {'robotics': 420},
+        claimedMasteryMpLevels: {'robotics': 2},
+        autoBuildMachinesOwned: {},
+        autoBuildEnabled: {},
+        lastAutoBuildTick: {},
+        autoBuildProductCapacity: {},
+      );
+
+      final restored = GameState.fromJson(original.toJson());
+      expect(restored.money, 1234.5);
+      expect(restored.factoryTier, 3);
+      expect(restored.milestonePoints, 7);
+      expect(restored.totalMilestonePointsEarned, 10);
+      expect(restored.completedMilestones, {'t1_packaging', 't2_logistics'});
+      expect(restored.highestPhaseCompleted, 1);
+      expect(restored.upgradeLevels, {'high_speed_stamping': 2});
+      expect(restored.industryMasteryXp, {'robotics': 420});
+      expect(restored.claimedMasteryMpLevels, {'robotics': 2});
     });
   });
 }
