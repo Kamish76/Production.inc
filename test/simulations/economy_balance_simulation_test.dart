@@ -1,3 +1,4 @@
+// ignore_for_file: avoid_print
 import 'dart:math' as math;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:game1/constants/game_constants.dart';
@@ -278,10 +279,24 @@ class HeadlessSimulationHarness {
   void _runPlayerHeuristic() {
     final state = gameService.state;
 
-    // 1. Factory Tier Upgrade as top priority
+    // 1. Factory Tier Upgrade & Macro Project Phase completion as top priority
     final nextTier = GameData.getNextFactoryTier(state.factoryTier);
     if (nextTier != null && state.canUpgradeFactoryTier(nextTier) && state.money >= nextTier.upgradeCost) {
       gameService.upgradeFactoryTier();
+    }
+    if (state.factoryTier >= 2) {
+      final phaseNum = state.factoryTier - 1;
+      final phase = GameData.getProjectPhase(phaseNum);
+      if (phase != null &&
+          state.highestPhaseCompleted < phaseNum &&
+          state.money >= phase.cashCost) {
+        final hasParts = phase.requiredProjectParts.entries.every(
+          (e) => state.getProductCount(e.key) >= e.value,
+        );
+        if (hasParts) {
+          gameService.completeProjectPhase(phaseNum);
+        }
+      }
     }
 
     // 2. Contract Management (fulfill ready corporate requisitions first)
@@ -363,10 +378,13 @@ class HeadlessSimulationHarness {
     }
 
     List<CorporateContract> filterAvailable(GameState s) {
+      final hasAnyArchetypeMatch = s.corporateContracts.any(
+        (c) => c.status == ContractStatus.available && !c.isExpired && canArchetypeBuild(c),
+      );
       return s.corporateContracts
           .where((c) => c.status == ContractStatus.available && !c.isExpired)
           .where((c) {
-            if (s.factoryTier >= 2 && !canArchetypeBuild(c)) return false;
+            if (s.factoryTier >= 2 && hasAnyArchetypeMatch && !canArchetypeBuild(c)) return false;
             if (s.factoryTier == 1) {
               return c.totalRequiredUnits <= 25 &&
                   c.requiredProducts.keys.every((pId) {
@@ -614,6 +632,14 @@ class HeadlessSimulationHarness {
             }
           }
         } else if (state.factoryTier == 2) {
+          // Never sell Project Phase 1 parts (or scarce Phase 1 feedstocks) on storefront before completing Phase 1
+          if (state.highestPhaseCompleted < 1) {
+            if (prod?.isProjectPart == true) continue;
+            if ((productId == 'metal_enclosure' || productId == 'gears' || productId == 'copper_coils') &&
+                currentStock < 20) {
+              continue;
+            }
+          }
           // In Tier 2: Never sell boxes (packaging) unless sprinting final stretch to $25k
           if (productId == 'box' && state.money < 24000.0) continue;
 
@@ -713,8 +739,8 @@ class HeadlessSimulationHarness {
     // 2. Production: What to craft? (with recursive precursor resolution)
     final partsToBuild = <String>[];
 
-    void addWithPrecursors(String id) {
-      if (state.factoryTier >= 2) {
+    void addWithPrecursors(String id, {bool bypassArchetype = false}) {
+      if (state.factoryTier >= 2 && !bypassArchetype) {
         if (telemetry.archetype == IndustryArchetype.archetypeA && !archetypeAProducts.contains(id)) return;
         if (telemetry.archetype == IndustryArchetype.archetypeB && !archetypeBProducts.contains(id)) return;
         if (telemetry.archetype == IndustryArchetype.archetypeC && !archetypeCProducts.contains(id)) return;
@@ -727,7 +753,7 @@ class HeadlessSimulationHarness {
         if (subProduct != null) {
           final owned = state.products[req] ?? 0;
           if (owned < 12) {
-            addWithPrecursors(req); // Queue precursor sub-product first
+            addWithPrecursors(req, bypassArchetype: bypassArchetype); // Queue precursor sub-product first
           }
         }
       }
@@ -753,58 +779,110 @@ class HeadlessSimulationHarness {
           for (final id in targetContract.requiredProducts.keys) {
             addWithPrecursors(id);
           }
+        } else if (state.isProductUnlocked('circuits')) {
+          addWithPrecursors('circuits');
         } else {
           addWithPrecursors('wires');
         }
       }
     } else if (state.factoryTier == 2) {
-      // 1. Quota prioritization to ensure rapid progress towards Tier 3
-      switch (telemetry.archetype) {
-        case IndustryArchetype.archetypeA:
-          final c1 = state.getShippedProductCount('circuits');
-          final s1 = state.getShippedProductCount('speaker');
-          if (c1 < 25) addWithPrecursors('circuits');
-          if (s1 < 25) addWithPrecursors('speaker');
-          addWithPrecursors('speaker');
-          break;
-        case IndustryArchetype.archetypeB:
-          final b1 = state.getShippedProductCount('battery');
-          final s1 = state.getShippedProductCount('solar_cells');
-          if (b1 < 20) addWithPrecursors('battery');
-          if (s1 < 25) addWithPrecursors('solar_cells');
-          addWithPrecursors('power_bank');
-          break;
-        case IndustryArchetype.archetypeC:
-          final s1 = state.getShippedProductCount('servo_motor');
-          final gm1 = state.getShippedProductCount('gear_mechanism');
-          final w1 = state.getShippedProductCount('wall_clock');
-          if (s1 < 25) addWithPrecursors('servo_motor');
-          if (gm1 < 20 && w1 < 20) addWithPrecursors('gear_mechanism');
-          addWithPrecursors('wall_clock');
-          break;
-        case IndustryArchetype.hybrid:
-          final c1 = state.getShippedProductCount('circuits');
-          final s1 = state.getShippedProductCount('speaker');
-          if (c1 < 25) addWithPrecursors('circuits');
-          if (s1 < 25) addWithPrecursors('speaker');
-          addWithPrecursors('speaker');
-          break;
-      }
-
-      // 2. Corporate contracts
-      if (targetContract != null) {
-        for (final req in targetContract.requiredProducts.entries) {
-          final p = GameData.getProduct(req.key);
-          if (p == null) continue;
-          if ((state.products[req.key] ?? 0) < req.value) {
-            addWithPrecursors(req.key);
-            if (p.levelId == ProductLevel.retail) {
-              gameService.clearPinnedProducts('retail');
-              gameService.pinProduct(req.key);
-            } else {
-              gameService.pinProduct(req.key);
+      // 0. Prioritize Project Phase 1 parts (modular_frame: 30, power_harness: 20) to unlock Tier 3
+      bool focusingPhase1 = false;
+      if (state.highestPhaseCompleted < 1 && state.money >= 25000.0) {
+        final needFrames = state.getProductCount('modular_frame') < 30;
+        final needHarness = state.getProductCount('power_harness') < 20;
+        if (needFrames || needHarness) {
+          focusingPhase1 = true;
+          // Temporarily pause intermediate/retail auto-build so basic feedstocks go straight into Phase 1 parts
+          if (state.autoBuildEnabled['intermediate'] == true) {
+            gameService.toggleAutoBuild('intermediate');
+          }
+          if (state.autoBuildEnabled['retail'] == true) {
+            gameService.toggleAutoBuild('retail');
+          }
+          // Unpin non-Phase-1 products so basicParts Auto-Build focuses exclusively on Phase 1 feedstocks
+          const phase1Pins = {
+            'modular_frame',
+            'power_harness',
+            'metal_enclosure',
+            'gears',
+            'wires',
+            'box',
+            'circuits',
+            'copper_coils',
+            'battery',
+          };
+          for (final pinned in state.autoBuildPriorityOrder.values.expand((e) => e).toList()) {
+            if (!phase1Pins.contains(pinned)) {
+              gameService.unpinProduct(pinned);
             }
           }
+          if (needFrames) addWithPrecursors('modular_frame', bypassArchetype: true);
+          if (needHarness) addWithPrecursors('power_harness', bypassArchetype: true);
+          // Ensure raw materials for Phase 1 feedstocks stay stocked
+          for (final matId in ['basic_metals', 'plastic', 'cardboard', 'glass']) {
+            if ((gameService.state.materials[matId] ?? 0) < 30 &&
+                gameService.state.money >= 25500.0) {
+              gameService.buyMaterial(matId, 20);
+            }
+          }
+        }
+      } else if (state.highestPhaseCompleted < 1 && state.money >= 2000.0) {
+        if (state.getProductCount('modular_frame') < 30) {
+          addWithPrecursors('modular_frame', bypassArchetype: true);
+        }
+        if (state.getProductCount('power_harness') < 20) {
+          addWithPrecursors('power_harness', bypassArchetype: true);
+        }
+      }
+      if (!focusingPhase1) {
+        // 1. Prioritize active B2B contract first so 1-slot Tier 2 board stays profitable for all archetypes
+        if (targetContract != null) {
+          for (final req in targetContract.requiredProducts.entries) {
+            final p = GameData.getProduct(req.key);
+            if (p == null) continue;
+            if ((state.products[req.key] ?? 0) < req.value) {
+              addWithPrecursors(req.key);
+              if (p.levelId == ProductLevel.retail) {
+                gameService.clearPinnedProducts('retail');
+                gameService.pinProduct(req.key);
+              } else {
+                gameService.pinProduct(req.key);
+              }
+            }
+          }
+        }
+        // 2. Archetype quota prioritization
+        switch (telemetry.archetype) {
+          case IndustryArchetype.archetypeA:
+            final c1 = state.getShippedProductCount('circuits');
+            final s1 = state.getShippedProductCount('speaker');
+            if (c1 < 25) addWithPrecursors('circuits');
+            if (s1 < 25) addWithPrecursors('speaker');
+            addWithPrecursors('speaker');
+            break;
+          case IndustryArchetype.archetypeB:
+            final b1 = state.getShippedProductCount('battery');
+            final s1 = state.getShippedProductCount('solar_cells');
+            if (b1 < 20) addWithPrecursors('battery');
+            if (s1 < 25) addWithPrecursors('solar_cells');
+            addWithPrecursors('power_bank');
+            break;
+          case IndustryArchetype.archetypeC:
+            final s1 = state.getShippedProductCount('servo_motor');
+            final gm1 = state.getShippedProductCount('gear_mechanism');
+            final w1 = state.getShippedProductCount('wall_clock');
+            if (s1 < 25) addWithPrecursors('servo_motor');
+            if (gm1 < 20 && w1 < 20) addWithPrecursors('gear_mechanism');
+            addWithPrecursors('wall_clock');
+            break;
+          case IndustryArchetype.hybrid:
+            final c1 = state.getShippedProductCount('circuits');
+            final s1 = state.getShippedProductCount('speaker');
+            if (c1 < 25) addWithPrecursors('circuits');
+            if (s1 < 25) addWithPrecursors('speaker');
+            addWithPrecursors('speaker');
+            break;
         }
       }
       if (partsToBuild.isEmpty) {
@@ -828,6 +906,15 @@ class HeadlessSimulationHarness {
         }
       }
     } else if (state.factoryTier >= 3) {
+      // Resume intermediate/retail auto-build if paused during Phase 1 sprint
+      if ((state.autoBuildMachinesOwned['intermediate'] ?? 0) > 0 &&
+          state.autoBuildEnabled['intermediate'] != true) {
+        gameService.toggleAutoBuild('intermediate');
+      }
+      if ((state.autoBuildMachinesOwned['retail'] ?? 0) > 0 &&
+          state.autoBuildEnabled['retail'] != true) {
+        gameService.toggleAutoBuild('retail');
+      }
       if (targetContract != null) {
         for (final req in targetContract.requiredProducts.entries) {
           final p = GameData.getProduct(req.key);
@@ -893,7 +980,7 @@ class HeadlessSimulationHarness {
       if (!gameService.state.isProductUnlocked(partId)) continue;
 
       final activeForPart = gameService.state.activeProductions.where((p) => p.productId == partId).length;
-      if (activeForPart >= 2) continue; // at most 2 batches in queue per part
+      if (activeForPart >= (product.isProjectPart ? 4 : 2)) continue;
 
       final int targetBatch;
       if (state.money < 40.0) {
@@ -1165,6 +1252,10 @@ class HeadlessSimulationHarness {
   void _manageB2BContracts() {
     final state = gameService.state;
     if (!state.canShipMore(state.activeShippingOrders.length)) return;
+    // Once $25k is banked in Tier 2, hold inventory for Project Phase 1 instead of shipping it to B2B
+    if (state.factoryTier == 2 && state.highestPhaseCompleted < 1 && state.money >= 25000.0) {
+      return;
+    }
 
     // 1. If active target contract is ready to fulfill, ship it immediately!
     if (_activeTargetContractId != null) {
@@ -1351,7 +1442,7 @@ void main() {
           prodPrices[p.id] = p.sellPrice;
           if (pass == 4) {
             final profit = p.sellPrice - cost;
-            final margin = cost > 0 ? (profit / cost * 100).toStringAsFixed(1) : "N/A";
+            final margin = cost > 0 ? (profit / cost * 100).toStringAsFixed(1) : 'N/A';
             print('${p.id.padRight(24)} | ${p.levelId.name.padRight(12)} | Cost: \$${cost.toStringAsFixed(1).padRight(6)} | Sell: \$${p.sellPrice.toStringAsFixed(1).padRight(6)} | Profit: \$${profit.toStringAsFixed(1).padRight(6)} | Margin: $margin%');
           }
         }
@@ -1422,7 +1513,8 @@ void main() {
           seed: runIndex * 1337 + 42,
         );
 
-        harness.run(1800);
+        // v3 progression: Tier 1 has no B2B contracts and Tier 2->3 requires Phase 1 Project Parts + $25k
+        harness.run(6500);
 
         matrixTelemetry.add(telemetry);
         final s = gameService.state;
@@ -1452,12 +1544,12 @@ void main() {
       for (final t in matrixTelemetry) {
         final rStr = t.runIndex.toString().padRight(3);
         final aStr = t.archetype.name.padRight(10);
-        final t2Str = (t.timeToTier2 != null ? "${t.timeToTier2}s" : "N/A").padRight(10);
-        final t3Str = (t.timeToTier3 != null ? "${t.timeToTier3}s" : "N/A").padRight(10);
-        final ipoStr = (t.timeToIPO != null ? "${t.timeToIPO}s" : "N/A").padRight(7);
-        final nwStr = "\$${t.finalNetWorth.toStringAsFixed(0)}".padRight(14);
+        final t2Str = (t.timeToTier2 != null ? '${t.timeToTier2}s' : 'N/A').padRight(10);
+        final t3Str = (t.timeToTier3 != null ? '${t.timeToTier3}s' : 'N/A').padRight(10);
+        final ipoStr = (t.timeToIPO != null ? '${t.timeToIPO}s' : 'N/A').padRight(7);
+        final nwStr = '\$${t.finalNetWorth.toStringAsFixed(0)}'.padRight(14);
         final delStr = t.b2bContractsCompleted.toString().padRight(10);
-        final fStr = "T${t.fleetTierReached}".padRight(5);
+        final fStr = 'T${t.fleetTierReached}'.padRight(5);
         final bStr = t.detectedBugs.length.toString().padRight(4);
         print('| $rStr | $aStr | $t2Str | $t3Str | $ipoStr | $nwStr | $delStr | $fStr | $bStr |');
       }

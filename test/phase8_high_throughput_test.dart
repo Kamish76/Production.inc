@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:game1/services/production_game_service.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/widgets/machine_card.dart';
+import 'package:game1/utils/format_utils.dart';
 
 void main() {
   group('Phase 8: High-Throughput Automation (QA Tests)', () {
@@ -272,8 +273,11 @@ void main() {
         // Throughput label badge
         expect(find.text('1.25x Intake'), findsOneWidget);
 
-        // Upgrade button with exact formatted cost
-        final buttonFinder = find.widgetWithText(ElevatedButton, 'Upgrade (\$1150.00)');
+        // Upgrade button with compact formatted cost
+        final buttonFinder = find.widgetWithText(
+          ElevatedButton,
+          'Upgrade (${formatCompactCurrency(1150.0)})',
+        );
         expect(buttonFinder, findsOneWidget);
 
         final buttonWidget = tester.widget<ElevatedButton>(buttonFinder);
@@ -310,7 +314,7 @@ void main() {
 
         expect(find.text('1 Items/Tick'), findsOneWidget);
 
-        final buttonFinder = find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)');
+        final buttonFinder = find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)');
         expect(buttonFinder, findsOneWidget);
 
         final buttonWidget = tester.widget<ElevatedButton>(buttonFinder);
@@ -319,6 +323,7 @@ void main() {
 
       testWidgets('MachineCard.autoBuy integrates throughput values and triggers upgrade', (WidgetTester tester) async {
         gameService.addMoney(10000.0);
+        gameService.setAutoBuyMachineCount(1);
 
         await tester.pumpWidget(
           MaterialApp(
@@ -336,10 +341,10 @@ void main() {
         // Default level 1 shows 1.0x Intake and Lv.1
         expect(find.text('Lv.1'), findsOneWidget);
         expect(find.text('1.0x Intake'), findsOneWidget);
-        expect(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'), findsOneWidget);
+        expect(find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)'), findsOneWidget);
 
         // Tap upgrade
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)'));
         await tester.pumpAndSettle();
 
         // Level incremented to 2
@@ -375,7 +380,7 @@ void main() {
         expect(find.text('Buying 5 materials every 5s (active)'), findsOneWidget);
 
         // Tap upgrade
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)'));
         await tester.pumpAndSettle();
 
         // Level 2: 6 materials per tick (floor(5 * 1.25) = 6)
@@ -386,6 +391,7 @@ void main() {
 
       testWidgets('MachineCard.autoBuild integrates throughput values and triggers upgrade', (WidgetTester tester) async {
         gameService.addMoney(10000.0);
+        gameService.incrementAutoBuildMachines('basicParts');
 
         await tester.pumpWidget(
           MaterialApp(
@@ -404,10 +410,10 @@ void main() {
 
         // Default level 1 shows 1 Items/Batch
         expect(find.text('1 Items/Batch'), findsOneWidget);
-        expect(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'), findsOneWidget);
+        expect(find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)'), findsOneWidget);
 
         // Tap upgrade
-        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1000.00)'));
+        await tester.tap(find.widgetWithText(ElevatedButton, 'Upgrade (\$1k)'));
         await tester.pumpAndSettle();
 
         // Level incremented to 2

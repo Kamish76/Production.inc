@@ -1,23 +1,25 @@
-# Production.INC — Factory Tycoon (v2.0.0)
+# Production.INC — Factory Tycoon (v3.0.0)
 
 [![Flutter Version](https://img.shields.io/badge/Flutter-3.7%2B-blue.svg)](https://flutter.dev/)
-[![Version](https://img.shields.io/badge/Version-2.0.0%2B20-green.svg)](pubspec.yaml)
-[![Tests](https://img.shields.io/badge/Tests-314%2F314%20Passing-brightgreen.svg)](test/)
+[![Version](https://img.shields.io/badge/Version-3.0.0%2B30-green.svg)](pubspec.yaml)
+[![Tests](https://img.shields.io/badge/Tests-481%2F481%20Passing-brightgreen.svg)](test/)
 [![Analysis](https://img.shields.io/badge/Analysis-0%20Issues-brightgreen.svg)](analysis_options.yaml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-**Production.INC** is an end-to-end industrial tycoon and supply chain simulation game built with Flutter. Transform a modest garage workshop into an automated multi-branch megafactory, fulfill corporate B2B requisitions, research breakthrough technologies, dispatch carrier transport fleets, and take your manufacturing empire public on Wall Street!
+**Production.INC** is an end-to-end industrial tycoon and supply chain simulation game built with Flutter. Transform a modest garage workshop into an automated 5-tier orbital megafactory, complete HUB Milestones and Macro Project Phases, invest Milestone Points into a 3-branch Upgrade Tree, fulfill corporate B2B requisitions, dispatch carrier transport fleets, and take your manufacturing empire public on Wall Street!
 
 ---
 
-## 🎮 Core Game Systems (Version 2.0)
+## 🎮 Core Game Systems (Version 3.0)
 
-### 🏭 1. Factory Tiers & Expansion Licensing
-Progress through 4 distinct facility tiers that unlock new manufacturing recipes, expand machine limits, and scale your industrial operations:
+### 🏭 1. 5-Tier Factory Progression, HUB Milestones & Project Phases
+Progress through 5 distinct facility tiers that unlock new manufacturing recipes, expand machine limits, and scale your industrial operations:
 1. **Tier 1 (Garage Workshop 🏚️)**: Humble beginnings with manual assembly and basic electronics.
-2. **Tier 2 (Light Assembly Facility 🏭)**: Intermediate component fabrication and first commercial corporate contracts.
-3. **Tier 3 (Precision Manufacturing Plant 🔬)**: Complex mechatronics, advanced robotics, and heavy freight logistics.
-4. **Tier 4 (Megafactory Cleanroom 🚀)**: High-tech flagship cleanrooms, clean energy systems, and global air freight.
+2. **Tier 2 (Light Assembly Facility 🏭)**: Intermediate component fabrication, entry retail, and corporate B2B contracts.
+3. **Tier 3 (Precision Tech Plant 🔬)**: Complex mechatronics, robotics, and heavy freight logistics unlocked via Project Phase 1.
+4. **Tier 4 (Megafactory Cleanroom 🚀)**: High-tech cleanrooms, clean energy systems, global air freight, and Wall Street IPO unlocked via Project Phase 2.
+5. **Tier 5 (Orbital & Quantum Foundry 🛰️)**: End-game aerospace & quantum assembly unlocked via Project Phase 3.
+- **HUB Milestones & Macro Project Phases**: Deliver targeted goods and Project Assembly Parts (*Modular Frame*, *Power Harness*, *Control Unit*, *Thermal Cell*, *Autonomous Core*, *Fusion Array*, *Orbital Relay*) to earn **Milestone Points (MP)** and unlock higher tiers.
 
 ### 🌐 2. Three Industry Branches & Dynamic Catalog
 Manufacture across three specialized industrial sectors:
@@ -37,9 +39,9 @@ Automate your factory floor from raw materials intake to retail storefront sales
 - **Bulk Shipping Manifest Cart**: Multi-product staging cart with interactive review drawer and square-root consolidated transit times.
 - **B2B Corporate Contracts**: Partner with AI clients (*Apex Telecom*, *Solaria Energy*, *Nova Robotics*), fulfill bulk Lock & Ship requisitions, and climb corporate reputation tiers for permanent discounts and cash bonuses.
 
-### 🧪 5. R&D Laboratory & Technology Tree
-- **Deconstruction Bay**: Convert surplus manufactured goods into Science Points.
-- **4 Tech Branches**: Assembly Line Velocity, Procurement Logistics, Fleet Efficiency, and Storage Mastery.
+### 🌟 5. Milestone Points, 3-Branch Upgrade Tree & PTE Mastery
+- **Milestone Points (MP)**: Earn MP from HUB Milestones, Macro Project Phases, and PTE-normalized Industry Mastery.
+- **3-Branch Upgrade Tree**: Specialize across *OEM Parts*, *Core Factory*, and *Retail Brand* with full Respec support.
 
 ### 🌟 6. Prestige / Initial Public Offering (IPO)
 - Liquidate your company on Wall Street for **Golden Shares**.
@@ -56,7 +58,7 @@ Automate your factory floor from raw materials intake to retail storefront sales
 5. **Control Center Screen**: Tabbed industrial management center:
    - **Machines Tab**: Auto-Buy, Auto-Build, and Auto-Sell controls, throughput upgrades, and machine salvage.
    - **Tiers Tab**: Factory tier roadmap, licensing requirements, and facility upgrades.
-   - **R&D Lab Tab**: Deconstruction Bay and 4-branch Technology Tree.
+   - **Upgrades Tab**: 3-branch Milestone Upgrade Tree, PTE Industry Mastery, and Respec controls.
    - **Prestige Tab**: Wall Street IPO valuation, Golden Shares ledger, and company liquidation.
 6. **Settings Screen**: Audio, haptics, dark theme, database diagnostics, and safe data resets.
 
@@ -83,19 +85,19 @@ Game1/
 │   │   ├── product_unlock_service.dart  # Recipe unlocking conditions & state caching
 │   │   ├── machine_builder.dart         # Auto-build worker logic
 │   │   ├── machine_buyer.dart           # Auto-buy worker logic
-│   │   └── game_persistence_service.dart# SQLite database handling, v13 migrations, auto-save
+│   │   └── game_persistence_service.dart# SQLite database handling, v19 migrations, Web save, auto-save
 │   ├── screens/                    # Core screens (Buy, Build, Sell, Shipping, Control, Settings)
 │   └── widgets/                    # Reusable components (ItemCard, MachineCard, ManifestTray, etc.)
 ├── docs/                           # Central documentation hub and sprint archives
 │   ├── DOCUMENTATION_INDEX.md      # Master documentation index
 │   └── sprints/                    # Historical sprint archives (01_legacy to 04_v2.0)
 ├── tool/                           # Database integrity & diagnostic scripts
-└── test/                           # 314 automated unit, widget, and integration tests
+└── test/                           # 481 automated unit, widget, and integration tests
 ```
 
 ### 🛡️ Reliability & Invariants
 - **100% Offline Single-Player**: Zero network dependencies, zero telemetry tracking, and zero dangerous Android runtime permissions.
-- **SQLite Database Integrity**: Automated non-destructive migrations (v1 through v13) preserving existing save data.
+- **SQLite Database Integrity**: Automated non-destructive migrations (v1 through v19) preserving existing save data, plus Chrome `SharedPreferences` persistence on Web.
 - **Memory Conservation**: Aggressive widget list recycling (`addAutomaticKeepAlives: false`) and lazy-loaded drawers ensuring consistent 60 FPS performance on low-end hardware.
 
 ---
@@ -122,7 +124,7 @@ flutter run
 
 ### Running Tests & Static Analysis
 ```bash
-# Run the complete test suite (314 tests)
+# Run the complete test suite (481 tests)
 flutter test
 
 # Run static analysis (0 warnings / 0 lints)

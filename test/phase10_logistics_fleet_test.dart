@@ -293,11 +293,11 @@ void main() {
           ),
         );
 
-        // At Tier 1: 1, 5, Max (Max = 10 units = +$40.00)
+        // At Tier 1: 1, 5, Max (Max = 10 units = +$40)
         expect(find.text('1'), findsOneWidget);
         expect(find.text('5'), findsOneWidget);
         expect(find.text('Max'), findsOneWidget);
-        expect(find.text('+\$40.00'), findsOneWidget);
+        expect(find.text('+\$40'), findsOneWidget);
 
         // Upgrade fleet to Tier 2 (Delivery Vans, max 20)
         await gameService.setFleetTierForDev(2);
@@ -313,11 +313,11 @@ void main() {
           ),
         );
 
-        // At Tier 2: 1, 5, Max (Max = 20 units = +$80.00)
+        // At Tier 2: 1, 5, Max (Max = 20 units = +$80)
         expect(find.text('1'), findsOneWidget);
         expect(find.text('5'), findsOneWidget);
         expect(find.text('Max'), findsOneWidget);
-        expect(find.text('+\$80.00'), findsOneWidget);
+        expect(find.text('+\$80'), findsOneWidget);
       });
     });
   });

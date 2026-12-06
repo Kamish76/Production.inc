@@ -91,7 +91,7 @@ class MainMenuScreen extends StatelessWidget {
                         ),
                       ),
                       child: const Text(
-                        'INDUSTRIAL EDITION • v2.0',
+                        'INDUSTRIAL EDITION • v3.0',
                         style: TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
@@ -294,7 +294,7 @@ class MainMenuScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           content: const Text(
-            'Production.INC v2.0.0\n\n'
+            'Production.INC v3.0.0\n\n'
             'A business simulation game where you build and manage your production empire.\n\n'
             'Developed with Flutter\n\n'
             '© 2026 Production.INC Game Studio',

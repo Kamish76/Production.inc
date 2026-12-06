@@ -623,13 +623,13 @@ void main() {
 
         await tester.pumpAndSettle();
 
-        expect(find.text('Auto: ON'), findsOneWidget);
+        expect(find.text('Sales Hub'), findsOneWidget);
         expect(find.text('Storefront'), findsOneWidget);
         expect(find.text('B2B Contracts'), findsOneWidget);
         expect(find.text('Machine Setup'), findsOneWidget);
       });
 
-      testWidgets('Tapping Machine Setup tab or header action pill navigates to MachineSetupView', (tester) async {
+      testWidgets('Tapping Machine Setup tab or Setup button navigates to MachineSetupView', (tester) async {
         tester.view.physicalSize = const Size(800, 2000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -654,8 +654,8 @@ void main() {
         // Initially on Storefront tab
         expect(find.text('Auto-Sell Dispatcher'), findsOneWidget);
 
-        // Tap the header action pill
-        await tester.tap(find.text('Auto: ON'));
+        // Tap the Machine Setup tab
+        await tester.tap(find.text('Machine Setup'));
         await tester.pumpAndSettle();
 
         // Now on Machine Setup tab

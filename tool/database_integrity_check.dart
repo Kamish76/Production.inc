@@ -3,7 +3,6 @@
 
 import 'dart:io';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
-import 'package:path/path.dart' as path;
 
 // ignore_for_file: avoid_print
 
@@ -44,14 +43,21 @@ Future<void> main() async {
 
 Future<String?> _findDatabase() async {
   // Common database locations
+  final sep = Platform.pathSeparator;
+  final home = Platform.environment['HOME'];
+  final appData = Platform.environment['APPDATA'];
+  final localAppData = Platform.environment['LOCALAPPDATA'];
   final possiblePaths = [
     // Dart FFI local development path (macOS/Linux/Windows)
-    path.join('.dart_tool', 'sqflite_common_ffi', 'databases', 'production_inc_save.db'),
+    ['.dart_tool', 'sqflite_common_ffi', 'databases', 'production_inc_save.db'].join(sep),
     // macOS Application Support
-    path.join(Platform.environment['HOME'] ?? '', 'Library', 'Containers', 'com.example.game1', 'Data', 'Documents', 'production_inc_save.db'),
+    if (home != null && home.isNotEmpty)
+      [home, 'Library', 'Containers', 'com.example.game1', 'Data', 'Documents', 'production_inc_save.db'].join(sep),
     // Windows AppData
-    path.join(Platform.environment['APPDATA'] ?? '', 'game1', 'databases', 'production_inc_save.db'),
-    path.join(Platform.environment['LOCALAPPDATA'] ?? '', 'game1', 'databases', 'production_inc_save.db'),
+    if (appData != null && appData.isNotEmpty)
+      [appData, 'game1', 'databases', 'production_inc_save.db'].join(sep),
+    if (localAppData != null && localAppData.isNotEmpty)
+      [localAppData, 'game1', 'databases', 'production_inc_save.db'].join(sep),
     // Current directory
     'production_inc_save.db',
     // Build directory

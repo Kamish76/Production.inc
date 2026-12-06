@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:game1/models/game_models.dart' hide Material;
-import 'package:game1/models/auto_sell_preview.dart';
 import 'package:game1/models/auto_sell_log_entry.dart';
 import 'package:game1/services/game_persistence_service.dart';
 import 'package:game1/services/production_game_service.dart';
