@@ -803,7 +803,7 @@ class GameData {
       id: 'modular_frame',
       name: 'Modular Frame',
       description: 'Standardized structural assembly frame for Phase 1 & 2 Project expansion',
-      sellPrice: 0.0,
+      sellPrice: 65.0,
       emoji: '🏗️',
       requiredMaterials: {
         'metal_enclosure': 2,
@@ -821,7 +821,7 @@ class GameData {
       id: 'power_harness',
       name: 'Power Harness',
       description: 'Heavy-gauge power distribution harness for Phase 1 & 2 Project expansion',
-      sellPrice: 0.0,
+      sellPrice: 95.0,
       emoji: '🔋',
       requiredMaterials: {
         'circuits': 2,
@@ -838,7 +838,7 @@ class GameData {
       id: 'control_unit',
       name: 'Control Unit',
       description: 'Precision telemetry and motion controller (nests Modular Frame)',
-      sellPrice: 0.0,
+      sellPrice: 430.0,
       emoji: '🎛️',
       requiredMaterials: {
         'modular_frame': 1,
@@ -855,7 +855,7 @@ class GameData {
       id: 'thermal_cell',
       name: 'Thermal Cell',
       description: 'High-capacity thermal regulation cell (nests Power Harness)',
-      sellPrice: 0.0,
+      sellPrice: 350.0,
       emoji: '🌡️',
       requiredMaterials: {
         'power_harness': 1,
@@ -872,7 +872,7 @@ class GameData {
       id: 'autonomous_core',
       name: 'Autonomous Core',
       description: 'Self-regulating robotics command module (nests Control Unit)',
-      sellPrice: 0.0,
+      sellPrice: 800.0,
       emoji: '🤖',
       requiredMaterials: {
         'control_unit': 1,
@@ -889,7 +889,7 @@ class GameData {
       id: 'fusion_array',
       name: 'Fusion Array',
       description: 'High-energy cleanroom containment array (nests Thermal Cell)',
-      sellPrice: 0.0,
+      sellPrice: 820.0,
       emoji: '☀️',
       requiredMaterials: {
         'thermal_cell': 1,
@@ -906,7 +906,7 @@ class GameData {
       id: 'orbital_relay',
       name: 'Orbital Relay',
       description: 'Final Phase 4 orbital megastructure transceiver (nests Phase 3 & Tier 5 parts)',
-      sellPrice: 0.0,
+      sellPrice: 3300.0,
       emoji: '🛰️',
       requiredMaterials: {
         'autonomous_core': 1,

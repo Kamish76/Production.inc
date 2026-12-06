@@ -86,7 +86,7 @@ void main() {
         gameService.setAllProductsAutoSellWhitelist(true);
         expect(
           gameService.state.autoSellWhitelistedProductIds.length,
-          GameData.products.where((p) => !p.isProjectPart).length,
+          GameData.products.length,
         );
 
         // Bulk: Clear all products
@@ -706,9 +706,9 @@ void main() {
       });
 
       // =========================================================================
-      // Group 8: Whitelist Lazy Loading & Top-Priority Selection
+      // Group 8: Whitelist Full Display & Top-Priority Selection
       // =========================================================================
-      testWidgets('Initial view lazily loads first batch (15 items) with footer and Show All button', (tester) async {
+      testWidgets('All products render immediately without Show All pagination footer', (tester) async {
         tester.view.physicalSize = const Size(800, 3000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -727,22 +727,18 @@ void main() {
             ),
           ),
         );
-        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
-
-        // Footer is shown indicating 15 of total products
-        expect(find.text('Showing 15 of $totalProducts products'), findsOneWidget);
-        expect(find.text('Show All'), findsOneWidget);
-
-        // Tap Show All
-        await tester.tap(find.text('Show All'));
         await tester.pumpAndSettle();
 
-        // Footer is gone because all products are displayed
+        final totalProducts = GameData.products.length;
+
+        expect(find.text('AVAILABLE PRODUCTS ($totalProducts)'), findsOneWidget);
         expect(find.text('Show All'), findsNothing);
+        expect(find.textContaining('Showing '), findsNothing);
+        expect(find.text('Orbital Relay'), findsOneWidget);
       });
 
       testWidgets('Selected products move to top and can be easily unselected', (tester) async {
-        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
+        final totalProducts = GameData.products.length;
         tester.view.physicalSize = const Size(800, 3000);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -787,8 +783,8 @@ void main() {
         expect(find.text('AVAILABLE PRODUCTS ($totalProducts)'), findsOneWidget);
       });
 
-      testWidgets('Scrolling near bottom auto-loads the next batch of items', (tester) async {
-        final totalProducts = GameData.products.where((p) => !p.isProjectPart).length;
+      testWidgets('Scrolling reaches bottom items directly without batch loading', (tester) async {
+        final totalProducts = GameData.products.length;
         tester.view.physicalSize = const Size(800, 800);
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
@@ -809,15 +805,15 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Initial view shows batch of 15
-        expect(find.text('Showing 15 of $totalProducts products'), findsOneWidget);
+        expect(find.text('AVAILABLE PRODUCTS ($totalProducts)'), findsOneWidget);
+        expect(find.text('Show All'), findsNothing);
 
-        // Fling down towards bottom of list
-        await tester.fling(find.byType(ListView), const Offset(0, -800), 2000);
-        await tester.pumpAndSettle();
-
-        // After scrolling, next batch is loaded (30 items)
-        expect(find.text('Showing 30 of $totalProducts products'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.text('Orbital Relay'),
+          400,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text('Orbital Relay'), findsOneWidget);
       });
     });
   });

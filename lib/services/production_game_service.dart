@@ -604,13 +604,6 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      if (product.isProjectPart) {
-        if (kDebugMode) {
-          GameLogger.warning('Project Assembly parts cannot be sold: $productId');
-        }
-        return false;
-      }
-
       // Manual Build Lockout (Phase 10)
       if ((_state.autoBuildEnabled[product.levelId.name] ?? false) &&
           (_state.autoBuildMachinesOwned[product.levelId.name] ?? 0) > 0) {
@@ -818,13 +811,6 @@ class ProductionGameService extends ChangeNotifier {
         return false;
       }
 
-      if (product.isProjectPart) {
-        if (kDebugMode) {
-          GameLogger.warning('Project Assembly parts cannot be sold: $productId');
-        }
-        return false;
-      }
-
       final available = _state.getProductCount(productId);
       if (available < quantity) {
         if (kDebugMode) {
@@ -986,9 +972,9 @@ class ProductionGameService extends ChangeNotifier {
   bool addToManifest(String productId, int quantity) {
     if (quantity <= 0) return false;
 
-    // Check product exists and is not a Project Assembly part
+    // Check product exists
     final product = GameData.getProduct(productId);
-    if (product == null || product.isProjectPart) return false;
+    if (product == null) return false;
 
     final currentStaged = _stagedManifest[productId] ?? 0;
     final availableInInventory = state.getProductCount(productId);
@@ -3634,10 +3620,8 @@ class ProductionGameService extends ChangeNotifier {
   // Selling Automation Setup & Whitelist API (Phase 12)
   // =========================================================================
 
-  /// Toggle product auto-sell whitelist inclusion (blocks Project Assembly parts)
+  /// Toggle product auto-sell whitelist inclusion
   void toggleProductAutoSellWhitelist(String productId) {
-    final product = GameData.getProduct(productId);
-    if (product != null && product.isProjectPart) return;
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
     if (set.contains(productId)) {
       set.remove(productId);
@@ -3652,8 +3636,6 @@ class ProductionGameService extends ChangeNotifier {
 
   /// Explicitly set product auto-sell whitelist permission
   void setProductAutoSellWhitelist(String productId, bool allowed) {
-    final product = GameData.getProduct(productId);
-    if (allowed && product != null && product.isProjectPart) return;
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
     if (allowed) {
       set.add(productId);
@@ -3666,10 +3648,10 @@ class ProductionGameService extends ChangeNotifier {
     _saveGameStateOptimized();
   }
 
-  /// Whitelist all sellable products (excludes Project Assembly parts)
+  /// Whitelist all sellable products
   void setAllProductsAutoSellWhitelist(bool allowAll) {
     final Set<String> newSet = allowAll
-        ? GameData.products.where((p) => !p.isProjectPart).map((p) => p.id).toSet()
+        ? GameData.products.map((p) => p.id).toSet()
         : const {};
     _state = _state.copyWith(autoSellWhitelistedProductIds: newSet);
     _persistenceService.markDirty('auto_sell_whitelist');
@@ -3681,7 +3663,7 @@ class ProductionGameService extends ChangeNotifier {
   void setTierAutoSellWhitelist(ProductLevel tier, bool allowed) {
     final set = Set<String>.from(_state.autoSellWhitelistedProductIds);
     final tierProducts = GameData.products
-        .where((p) => p.levelId == tier && !p.isProjectPart);
+        .where((p) => p.levelId == tier);
     for (final prod in tierProducts) {
       if (allowed) {
         set.add(prod.id);
