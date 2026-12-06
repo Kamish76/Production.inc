@@ -403,13 +403,30 @@ class _SellProductsScreenState extends State<SellProductsScreen>
               builder: (context) {
                 final visibleTierEntries = gameService.productsByTier.entries
                     .where((entry) => entry.value.any((product) {
-                      if (product.isProjectPart) return false;
                       if (_selectedBranch != null && product.industryBranch != _selectedBranch) {
                         return false;
                       }
                       return gameService.state.getProductCount(product.id) > 0;
                     }))
                     .toList();
+
+                if (visibleTierEntries.isEmpty) {
+                  return MessageDisplay.empty(
+                    icon: Icons.inventory_2_outlined,
+                    title: _selectedBranch != null
+                        ? 'No Products in This Branch'
+                        : 'No Products to Sell',
+                    subtitle: _selectedBranch != null
+                        ? 'You have no stocked products in the selected branch.'
+                        : 'Build some products first to sell them here!',
+                    actionLabel: _selectedBranch != null
+                        ? 'Show All Branches'
+                        : (widget.onSwitchTab != null ? 'Go to Build Products' : null),
+                    onAction: _selectedBranch != null
+                        ? () => setState(() => _selectedBranch = null)
+                        : (widget.onSwitchTab != null ? () => widget.onSwitchTab!(1) : null),
+                  );
+                }
 
                 return ListView.builder(
                   padding: EdgeInsets.fromLTRB(
@@ -1447,12 +1464,10 @@ class _SellProductsScreenState extends State<SellProductsScreen>
             .where((product) => product.industryBranch == _selectedBranch)
             .toList();
 
-    // Filter products to only show sellable items in inventory (excludes Project Assembly parts)
+    // Filter products to only show items in inventory
     final availableProducts = branchFiltered
         .where(
-          (product) =>
-              !product.isProjectPart &&
-              gameService.state.getProductCount(product.id) > 0,
+          (product) => gameService.state.getProductCount(product.id) > 0,
         )
         .toList();
 
@@ -1461,6 +1476,7 @@ class _SellProductsScreenState extends State<SellProductsScreen>
     final isExpanded = _tierExpanded[tierName] ?? true;
 
     return TierExpansionPanel(
+      key: ValueKey(tierName),
       title: tierName,
       icon: _getTierIcon(tierName),
       badge: '${availableProducts.length} available',

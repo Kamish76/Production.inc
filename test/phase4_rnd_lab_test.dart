@@ -38,19 +38,31 @@ void main() {
       expect(duplicate, isFalse);
     });
 
-    test('Non-retail Project Parts cannot be sold manually or whitelisted for Auto-Sell', () {
+    test('Project Parts can be produced, sold on Storefront, staged in manifest, and whitelisted for Auto-Sell', () {
       gameService.testSetState(
-        gameService.state.copyWith(products: {'modular_frame': 10}),
+        gameService.state.copyWith(
+          products: {
+            'modular_frame': 10,
+            'metal_enclosure': 2,
+            'gears': 4,
+            'wires': 2,
+            'box': 1,
+          },
+        ),
       );
 
-      expect(gameService.sellProduct('modular_frame', 1), isFalse);
-      expect(gameService.addToManifest('modular_frame', 1), isFalse);
+      expect(gameService.startProduction('modular_frame', 1), isTrue);
+      expect(gameService.sellProduct('modular_frame', 1), isTrue);
+      expect(gameService.addToManifest('modular_frame', 1), isTrue);
 
       gameService.toggleProductAutoSellWhitelist('modular_frame');
+      expect(gameService.isProductWhitelistedForAutoSell('modular_frame'), isTrue);
+
+      gameService.setAllProductsAutoSellWhitelist(false);
       expect(gameService.isProductWhitelistedForAutoSell('modular_frame'), isFalse);
 
       gameService.setAllProductsAutoSellWhitelist(true);
-      expect(gameService.isProductWhitelistedForAutoSell('modular_frame'), isFalse);
+      expect(gameService.isProductWhitelistedForAutoSell('modular_frame'), isTrue);
     });
 
     test('Macro Project Phase 1 consumes nested parts, awards +3 MP, and advances to Tier 3', () async {

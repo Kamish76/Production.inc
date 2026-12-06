@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/auto_sell_preview.dart';
@@ -22,8 +21,6 @@ class MachineSetupView extends StatefulWidget {
 }
 
 class _MachineSetupViewState extends State<MachineSetupView> {
-  static const int _batchSize = 15;
-  int _displayedLimit = _batchSize;
   ProductLevel? _selectedTierFilter;
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
@@ -34,41 +31,11 @@ class _MachineSetupViewState extends State<MachineSetupView> {
     super.dispose();
   }
 
-  bool _onScrollNotification(ScrollNotification notification, int totalFilteredCount) {
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    if (notification is ScrollUpdateNotification || notification is ScrollEndNotification) {
-      final metrics = notification.metrics;
-      if (metrics.maxScrollExtent > 0 && metrics.pixels >= metrics.maxScrollExtent - 250) {
-        if (_displayedLimit < totalFilteredCount) {
-          setState(() {
-            _displayedLimit = math.min(_displayedLimit + _batchSize, totalFilteredCount);
-          });
-        }
-      }
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     return Consumer<ProductionGameService>(
       builder: (context, gameService, _) {
         final nextAction = gameService.getAutoSellNextAction();
-
-        // Calculate total filtered product count for lazy loading scroll notifications
-        List<Product> filteredProducts = GameData.products;
-        if (_selectedTierFilter != null) {
-          filteredProducts = filteredProducts.where((p) => p.levelId == _selectedTierFilter).toList();
-        }
-        if (_searchQuery.trim().isNotEmpty) {
-          final q = _searchQuery.trim().toLowerCase();
-          filteredProducts = filteredProducts
-              .where((p) => p.name.toLowerCase().contains(q) || p.id.toLowerCase().contains(q))
-              .toList();
-        }
-        final totalFilteredCount = filteredProducts.length;
 
         if (widget.isBottomSheet) {
           return Container(
@@ -111,20 +78,17 @@ class _MachineSetupViewState extends State<MachineSetupView> {
 
                   // Scrollable content
                   Flexible(
-                    child: NotificationListener<ScrollNotification>(
-                      onNotification: (n) => _onScrollNotification(n, totalFilteredCount),
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                        children: [
-                          _buildLiveQueueCard(nextAction, gameService),
-                          const SizedBox(height: 16),
-                          _buildRecentAutoSoldLogCard(gameService),
-                          const SizedBox(height: 16),
-                          _buildDispatchRulesSection(gameService),
-                          const SizedBox(height: 16),
-                          _buildWhitelistMatrixSection(gameService),
-                        ],
-                      ),
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                      children: [
+                        _buildLiveQueueCard(nextAction, gameService),
+                        const SizedBox(height: 16),
+                        _buildRecentAutoSoldLogCard(gameService),
+                        const SizedBox(height: 16),
+                        _buildDispatchRulesSection(gameService),
+                        const SizedBox(height: 16),
+                        _buildWhitelistMatrixSection(gameService),
+                      ],
                     ),
                   ),
                 ],
@@ -134,32 +98,29 @@ class _MachineSetupViewState extends State<MachineSetupView> {
         }
 
         // Full-page Tab Mode
-        return NotificationListener<ScrollNotification>(
-          onNotification: (n) => _onScrollNotification(n, totalFilteredCount),
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            children: [
-              // Tab Header Banner with Master Switch & Machine Stats
-              _buildTabHeaderBanner(context, gameService),
-              const SizedBox(height: 16),
+        return ListView(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          children: [
+            // Tab Header Banner with Master Switch & Machine Stats
+            _buildTabHeaderBanner(context, gameService),
+            const SizedBox(height: 16),
 
-              // Section 1: Live Queue & Next Dispatch Diagnostics Card
-              _buildLiveQueueCard(nextAction, gameService),
-              const SizedBox(height: 16),
+            // Section 1: Live Queue & Next Dispatch Diagnostics Card
+            _buildLiveQueueCard(nextAction, gameService),
+            const SizedBox(height: 16),
 
-              // Section 1B: Recent Automation Dispatches Activity Log
-              _buildRecentAutoSoldLogCard(gameService),
-              const SizedBox(height: 16),
+            // Section 1B: Recent Automation Dispatches Activity Log
+            _buildRecentAutoSoldLogCard(gameService),
+            const SizedBox(height: 16),
 
-              // Section 2: Automation Dispatch Rules
-              _buildDispatchRulesSection(gameService),
-              const SizedBox(height: 16),
+            // Section 2: Automation Dispatch Rules
+            _buildDispatchRulesSection(gameService),
+            const SizedBox(height: 16),
 
-              // Section 3: Product Whitelist Matrix
-              _buildWhitelistMatrixSection(gameService),
-              const SizedBox(height: 24),
-            ],
-          ),
+            // Section 3: Product Whitelist Matrix
+            _buildWhitelistMatrixSection(gameService),
+            const SizedBox(height: 24),
+          ],
         );
       },
     );
@@ -648,8 +609,8 @@ class _MachineSetupViewState extends State<MachineSetupView> {
   Widget _buildWhitelistMatrixSection(ProductionGameService gameService) {
     final whitelistedIds = gameService.state.autoSellWhitelistedProductIds;
 
-    // Filter products (exclude non-retail Project Assembly parts)
-    List<Product> products = GameData.products.where((p) => !p.isProjectPart).toList();
+    // Filter products
+    List<Product> products = GameData.products;
     if (_selectedTierFilter != null) {
       products = products.where((p) => p.levelId == _selectedTierFilter).toList();
     }
@@ -685,15 +646,8 @@ class _MachineSetupViewState extends State<MachineSetupView> {
     final unselectedProducts =
         products.where((p) => !whitelistedIds.contains(p.id)).toList();
 
-    // Combined list with selected products at the very top
-    final sortedProducts = [...selectedProducts, ...unselectedProducts];
-
-    // Lazy load slice
-    final displayedProducts = sortedProducts.take(_displayedLimit).toList();
-    final displayedSelected =
-        displayedProducts.where((p) => whitelistedIds.contains(p.id)).toList();
-    final displayedUnselected =
-        displayedProducts.where((p) => !whitelistedIds.contains(p.id)).toList();
+    final displayedSelected = selectedProducts;
+    final displayedUnselected = unselectedProducts;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,7 +758,6 @@ class _MachineSetupViewState extends State<MachineSetupView> {
           onChanged: (val) {
             setState(() {
               _searchQuery = val;
-              _displayedLimit = _batchSize;
             });
           },
           style: const TextStyle(color: Colors.white, fontSize: 13),
@@ -819,7 +772,6 @@ class _MachineSetupViewState extends State<MachineSetupView> {
                       _searchController.clear();
                       setState(() {
                         _searchQuery = '';
-                        _displayedLimit = _batchSize;
                       });
                     },
                   )
@@ -943,50 +895,6 @@ class _MachineSetupViewState extends State<MachineSetupView> {
                         gameService: gameService,
                       ),
                     ],
-                  ],
-
-                  // Lazy Load Footer (if not all items are currently displayed)
-                  if (displayedProducts.length < sortedProducts.length) ...[
-                    const Divider(color: Colors.white10, height: 1),
-                    Container(
-                      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 14),
-                      decoration: const BoxDecoration(
-                        color: Color(0xFF1B1F33),
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            'Showing ${displayedProducts.length} of ${sortedProducts.length} products',
-                            style: const TextStyle(color: Colors.white54, fontSize: 11),
-                          ),
-                          InkWell(
-                            onTap: () {
-                              setState(() {
-                                _displayedLimit = sortedProducts.length;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: Colors.purple.withValues(alpha: 0.2),
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(color: Colors.purple.withValues(alpha: 0.4)),
-                              ),
-                              child: const Text(
-                                'Show All',
-                                style: TextStyle(
-                                  color: Colors.purpleAccent,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ],
               ),
@@ -1135,7 +1043,6 @@ class _MachineSetupViewState extends State<MachineSetupView> {
         if (_selectedTierFilter != tier) {
           setState(() {
             _selectedTierFilter = tier;
-            _displayedLimit = _batchSize;
           });
         }
       },
