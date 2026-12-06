@@ -95,6 +95,17 @@ class RedeemResult {
   });
 }
 
+/// Event emitted whenever the player earns Milestone Points (MP) in normal play
+class MpEarnedEvent {
+  final int amount;
+  final String source;
+
+  const MpEarnedEvent({
+    required this.amount,
+    required this.source,
+  });
+}
+
 // Production.INC Game Service - handles all game logic
 class ProductionGameService extends ChangeNotifier {
   // ignore: prefer_const_constructors
@@ -112,6 +123,16 @@ class ProductionGameService extends ChangeNotifier {
   bool _isTestMode = false;
   int _autoBuyTickCount = 0;
   final Map<String, int> _materialLastPurchasedTick = {};
+  final StreamController<MpEarnedEvent> _mpEarnedController =
+      StreamController<MpEarnedEvent>.broadcast();
+
+  /// Broadcast stream of Milestone Point (MP) rewards earned in normal play
+  Stream<MpEarnedEvent> get onMpEarned => _mpEarnedController.stream;
+
+  void _emitMpEarned(int amount, String source) {
+    if (amount <= 0 || _mpEarnedController.isClosed) return;
+    _mpEarnedController.add(MpEarnedEvent(amount: amount, source: source));
+  }
 
   // Phase A: Ephemeral developer mode session flag (memory only)
   bool _isDeveloperModeUnlocked = false;
@@ -410,6 +431,7 @@ class ProductionGameService extends ChangeNotifier {
   void dispose() {
     _updateTimer?.cancel();
     _saveTimer?.cancel();
+    _mpEarnedController.close();
     if (!_isTestMode) {
       unawaited(_saveGameState()); // Save one final time before disposing (except in test mode)
     }
@@ -2675,9 +2697,11 @@ class ProductionGameService extends ChangeNotifier {
 
     int mpEarned = 0;
     int highestClaimed = claimedLevel;
+    final awardedLevels = <int>[];
     for (final awardLvl in IndustryMasteryConstants.mpAwardLevels) {
       if (newLevel >= awardLvl && claimedLevel < awardLvl) {
         mpEarned += 1;
+        awardedLevels.add(awardLvl);
         if (awardLvl > highestClaimed) highestClaimed = awardLvl;
       }
     }
@@ -2695,6 +2719,10 @@ class ProductionGameService extends ChangeNotifier {
 
     _state = nextState;
     _persistenceService.markDirty('industry_mastery');
+    if (mpEarned > 0) {
+      final levelsLabel = awardedLevels.map((l) => 'Lv $l').join(', ');
+      _emitMpEarned(mpEarned, '${branch.displayName} Mastery ($levelsLabel)');
+    }
   }
 
   void _awardIndustryMasteryXpForProduct(Product product, int quantity) {
@@ -5212,6 +5240,7 @@ class ProductionGameService extends ChangeNotifier {
     _persistenceService.markDirty('completed_milestones');
     _persistenceService.markDirty('game_state');
     notifyListeners();
+    _emitMpEarned(milestone.mpReward, 'HUB Milestone: ${milestone.title}');
     await _saveGameStateOptimized();
     return true;
   }
@@ -5257,6 +5286,7 @@ class ProductionGameService extends ChangeNotifier {
     _persistenceService.markDirty('products');
     _persistenceService.markDirty('game_state');
     notifyListeners();
+    _emitMpEarned(phase.mpReward, 'Project Phase ${phase.phaseNumber}: ${phase.title}');
     await _saveGameStateOptimized();
     return true;
   }
