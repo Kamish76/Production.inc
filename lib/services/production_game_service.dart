@@ -441,7 +441,7 @@ class ProductionGameService extends ChangeNotifier {
 
   /// Save current game state to persistent storage (optimized for v1.4.8)
   Future<void> _saveGameStateOptimized() async {
-    if (_isTestMode) return; // Skip save operations in test mode
+    if (_isTestMode || !_isLoaded) return; // Skip save before load completes or in test mode
 
     try {
       await _persistenceService.saveGameStateOptimized(_state);
@@ -455,22 +455,24 @@ class ProductionGameService extends ChangeNotifier {
   }
 
   /// Save current game state to persistent storage
-  Future<void> _saveGameState() async {
-    if (_isTestMode) return; // Skip save operations in test mode
+  Future<bool> _saveGameState() async {
+    if (_isTestMode || !_isLoaded) return false; // Skip save before load completes or in test mode
 
     try {
       await _persistenceService.saveGameState(_state);
+      return true;
     } catch (e) {
       if (kDebugMode) {
         GameLogger.error('Error saving game state', e);
       }
+      return false;
     }
   }
 
   /// Manually save game state (for user-triggered saves)
-  Future<void> saveGame() async {
-    if (_isTestMode) return; // Skip save operations in test mode
-    await _saveGameState();
+  Future<bool> saveGame() async {
+    if (_isTestMode) return true; // Skip save operations in test mode
+    return _saveGameState();
   }
 
   /// Reset game to initial state

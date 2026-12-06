@@ -2099,14 +2099,24 @@ class GamePersistenceService {
                 })
             .toList(),
       };
-      await prefs.setString(_webSaveKey, jsonEncode(payload));
+      final ok = await prefs.setString(_webSaveKey, jsonEncode(payload));
+      if (!ok) {
+        throw StateError('SharedPreferences.setString returned false for $_webSaveKey');
+      }
       _dirtyTables.clear();
     } catch (e) {
       if (kDebugMode) {
         print('Web save error: $e');
       }
+      rethrow;
     }
   }
+
+  @visibleForTesting
+  Future<void> saveWebStateForTest(GameState state) => _saveWebState(state);
+
+  @visibleForTesting
+  Future<GameState> loadWebStateForTest() => _loadWebState();
 
   /// Load GameState from browser localStorage via SharedPreferences
   Future<GameState> _loadWebState() async {

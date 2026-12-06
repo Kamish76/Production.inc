@@ -10,4 +10,4 @@
 - **Wrapup Auto-Merge (Keep Local Branch):** On `/wrapup`, switch to `main`, merge the feature branch with `git merge --no-ff <branch>`, **do not delete the local feature branch** (keep local branch pointers for history), and push `origin main`.
 
 ## Web Testing & Preview (Chrome)
-- **Fixed Web Port (`8080`):** Whenever launching Flutter on Web/Chrome for testing or UI/`impeccable` review, always pass `--web-port 8080` (e.g., `flutter run -d chrome --web-port 8080` or `./run_web.sh`) so `SharedPreferences` (`localStorage`) persists across sessions.
+- **Fixed Web Port (`8080`) with Persistent Chrome Profile:** Whenever launching Flutter on Web/Chrome for testing or UI/`impeccable` review, always use `flutter run -d web-server --web-port 8080` (or `./run_web.sh`) and open `http://localhost:8080` in your normal Google Chrome. Never use `flutter run -d chrome`, which launches an ephemeral temp profile that drops `localStorage` (`SharedPreferences`) on `Ctrl+C`, `q`, or `flutter clean`.
