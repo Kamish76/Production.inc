@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../models/game_data.dart';
 import '../models/game_models.dart';
 import '../services/production_game_service.dart';
+import '../utils/format_utils.dart';
 
 /// Card widget that displays the current factory tier, next tier upgrade
 /// requirements, HUB Milestones (across unlocked tiers), and the full roadmap.
@@ -355,7 +356,7 @@ class _FactoryTierCardState extends State<FactoryTierCard> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  reqSummary + (m.cashCost > 0 ? '  •  \$${m.cashCost.toStringAsFixed(0)}' : ''),
+                  reqSummary + (m.cashCost > 0 ? '  •  ${formatCompactCurrency(m.cashCost)}' : ''),
                   style: TextStyle(color: Colors.grey[400], fontSize: 11),
                 ),
               ],
@@ -450,8 +451,8 @@ class _FactoryTierCardState extends State<FactoryTierCard> {
           _buildRequirementRow(
             icon: Icons.attach_money,
             title: 'Phase Funding',
-            currentText: '\$${state.money.toStringAsFixed(0)}',
-            targetText: '\$${phase.cashCost.toStringAsFixed(0)}',
+            currentText: formatCompactCurrency(state.money),
+            targetText: formatCompactCurrency(phase.cashCost),
             progress: (state.money / phase.cashCost).clamp(0.0, 1.0),
             isMet: hasCash,
           ),
@@ -558,8 +559,8 @@ class _FactoryTierCardState extends State<FactoryTierCard> {
           _buildRequirementRow(
             icon: Icons.attach_money,
             title: 'Capital Required',
-            currentText: '\$${state.money.toStringAsFixed(0)}',
-            targetText: '\$${nextTier.upgradeCost.toStringAsFixed(0)}',
+            currentText: formatCompactCurrency(state.money),
+            targetText: formatCompactCurrency(nextTier.upgradeCost),
             progress: moneyProgress,
             isMet: state.money >= nextTier.upgradeCost,
           ),
@@ -600,8 +601,8 @@ class _FactoryTierCardState extends State<FactoryTierCard> {
               ),
               label: Text(
                 canUpgrade
-                    ? 'Acquire Tier ${nextTier.tierNumber} License (\$${nextTier.upgradeCost.toStringAsFixed(0)})'
-                    : 'Prerequisites Incomplete (\$${nextTier.upgradeCost.toStringAsFixed(0)})',
+                    ? 'Acquire Tier ${nextTier.tierNumber} License (${formatCompactCurrency(nextTier.upgradeCost)})'
+                    : 'Prerequisites Incomplete (${formatCompactCurrency(nextTier.upgradeCost)})',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               style: ElevatedButton.styleFrom(

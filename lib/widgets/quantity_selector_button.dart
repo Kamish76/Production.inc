@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/format_utils.dart';
 
 /// Reusable quantity selector button used across buy/sell/build screens
 class QuantitySelectorButton extends StatelessWidget {
@@ -64,6 +65,8 @@ class QuantitySelectorButton extends StatelessWidget {
             children: [
               Text(
                 label,
+                maxLines: 1,
+                softWrap: false,
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: isSelected ? FontWeight.bold : FontWeight.w600,
@@ -72,7 +75,9 @@ class QuantitySelectorButton extends StatelessWidget {
               ),
               if (cost > 0) ...[
                 Text(
-                  '\$${cost.toStringAsFixed(2)}',
+                  formatCompactCurrency(cost),
+                  maxLines: 1,
+                  softWrap: false,
                   style: TextStyle(
                     fontSize: 9,
                     color: canAfford

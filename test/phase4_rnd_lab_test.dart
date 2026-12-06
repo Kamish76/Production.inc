@@ -6,6 +6,7 @@ import 'package:game1/models/game_models.dart';
 import 'package:game1/models/game_state.dart';
 import 'package:game1/services/production_game_service.dart';
 import 'package:game1/services/product_unlock_service.dart';
+import 'package:game1/utils/format_utils.dart';
 import 'package:game1/widgets/factory_tier_card.dart';
 import 'test_utils.dart';
 
@@ -274,6 +275,16 @@ void main() {
       expect(restored.upgradeLevels, {'high_speed_stamping': 2});
       expect(restored.industryMasteryXp, {'robotics': 420});
       expect(restored.claimedMasteryMpLevels, {'robotics': 2});
+    });
+
+    test('formatCompactCurrency formats small and large amounts cleanly', () {
+      expect(formatCompactCurrency(4.0), '\$4');
+      expect(formatCompactCurrency(12.5), '\$12.50');
+      expect(formatCompactCurrency(1000.0), '\$1k');
+      expect(formatCompactCurrency(62500.0), '\$62.5k');
+      expect(formatCompactCurrency(2500000.0), '\$2.5M');
+      expect(formatCompactCurrency(1500000000.0), '\$1.5B');
+      expect(formatCompactCurrency(-2500.0), '-\$2.5k');
     });
   });
 }

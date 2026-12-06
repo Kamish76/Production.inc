@@ -5,6 +5,7 @@ import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 import '../models/game_models.dart' as game;
 import '../models/game_data.dart' as data;
+import '../utils/format_utils.dart';
 import 'game_icon.dart';
 import 'quantity_selector_button.dart';
 
@@ -609,14 +610,6 @@ class ItemCard extends StatelessWidget {
     );
   }
 
-  static String _formatCompactCurrency(double amount) {
-    if (amount >= 1e9) return '\$${(amount / 1e9).toStringAsFixed(1)}B';
-    if (amount >= 1e6) return '\$${(amount / 1e6).toStringAsFixed(1)}M';
-    if (amount >= 1e3) return '\$${(amount / 1e3).toStringAsFixed(1)}k';
-    if (amount == amount.roundToDouble()) return '\$${amount.toStringAsFixed(0)}';
-    return '\$${amount.toStringAsFixed(2)}';
-  }
-
   Widget _buildManifestShortcutButton({
     required BuildContext context,
     required String label,
@@ -688,7 +681,7 @@ class ItemCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 1),
                   Text(
-                    '+${_formatCompactCurrency(revenue)}',
+                    '+${formatCompactCurrency(revenue)}',
                     maxLines: 1,
                     softWrap: false,
                     style: TextStyle(
@@ -989,9 +982,9 @@ class ItemCard extends StatelessWidget {
   String _getSubtitleText() {
     switch (mode) {
       case ItemCardMode.buy:
-        return '\$${_material.buyPrice.toStringAsFixed(2)} each';
+        return '${formatCompactCurrency(_material.buyPrice)} each';
       case ItemCardMode.sell:
-        return '\$${_product.sellPrice.toStringAsFixed(2)} each';
+        return '${formatCompactCurrency(_product.sellPrice)} each';
       case ItemCardMode.build:
         return '${(_product.productionTimeSeconds / 60).toStringAsFixed(1)}m';
     }
