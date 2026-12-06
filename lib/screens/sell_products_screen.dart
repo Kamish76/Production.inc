@@ -219,59 +219,13 @@ class _SellProductsScreenState extends State<SellProductsScreen>
           child: SafeArea(
             child: Column(
               children: [
-                // Screen title
-                ScreenHeader(
+                // Screen title with universal cash pill and settings gear
+                const ScreenHeader(
                   icon: Icons.attach_money,
                   title: 'Sales Hub',
-                  iconColor: Colors.purple[400]!,
+                  iconColor: Color(0xFF22C55E),
+                  showCashPill: true,
                   showSettingsButton: true,
-                  actions: [
-                    InkWell(
-                      onTap: () => _openAutomationSetup(context),
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: gameService.state.autoSellEnabled && gameService.state.autoSellMachinesOwned > 0
-                              ? Colors.purple.withValues(alpha: 0.25)
-                              : Colors.white10,
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: gameService.state.autoSellEnabled && gameService.state.autoSellMachinesOwned > 0
-                                ? Colors.purple[300]!
-                                : Colors.white24,
-                          ),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              Icons.smart_toy_outlined,
-                              size: 16,
-                              color: gameService.state.autoSellEnabled && gameService.state.autoSellMachinesOwned > 0
-                                  ? Colors.purple[300]
-                                  : Colors.white60,
-                            ),
-                            const SizedBox(width: 6),
-                            Text(
-                              gameService.state.autoSellEnabled && gameService.state.autoSellMachinesOwned > 0
-                                  ? 'Auto: ON'
-                                  : 'Auto: OFF',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: gameService.state.autoSellEnabled && gameService.state.autoSellMachinesOwned > 0
-                                    ? Colors.purple[200]
-                                    : Colors.white60,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            const Icon(Icons.tune, size: 14, color: Colors.white54),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
                 ),
 
                 // Main TabBar: Storefront | B2B Contracts
@@ -338,6 +292,20 @@ class _SellProductsScreenState extends State<SellProductsScreen>
   }
 
   Widget _buildStorefrontTab(ProductionGameService gameService) {
+    final bool hasAnyStock = gameService.state.products.isNotEmpty &&
+        gameService.state.products.values.any((count) => count > 0);
+    final visibleTierEntries = hasAnyStock
+        ? gameService.productsByTier.entries
+            .where((entry) => entry.value.any((product) {
+                  if (_selectedBranch != null &&
+                      product.industryBranch != _selectedBranch) {
+                    return false;
+                  }
+                  return gameService.state.getProductCount(product.id) > 0;
+                }))
+            .toList()
+        : const <MapEntry<game.ProductLevel, List<game.Product>>>[];
+
     return Column(
       children: [
         // Phase 3: Industry Branch Filter Bar with expand/collapse toggle
@@ -349,11 +317,11 @@ class _SellProductsScreenState extends State<SellProductsScreen>
               tooltip:
                   _areAllTiersExpanded() ? 'Collapse All' : 'Expand All',
               icon: AnimatedRotation(
-              turns: _areAllTiersExpanded() ? 0.5 : 0,
+                turns: _areAllTiersExpanded() ? 0.5 : 0,
                 duration: const Duration(milliseconds: 200),
-                child: Icon(
+                child: const Icon(
                   Icons.expand_more,
-                  color: Colors.purple[400],
+                  color: Color(0xFF94A3B8),
                   size: 20,
                 ),
               ),
@@ -362,56 +330,45 @@ class _SellProductsScreenState extends State<SellProductsScreen>
           ],
         ),
 
-        const SizedBox(height: 6),
-
-        // Money and portfolio display
-        FinancialStatusDisplay(
-          gameService: gameService,
-          mode: FinancialDisplayMode.portfolio,
-        ),
-
-        const SizedBox(height: 8),
-
-        // Phase 12: Sales Hub Selling Automation Live Status Card
-        AutoSellStatusCard(
-          onOpenSetup: () => _openAutomationSetup(context),
-        ),
-
-        const SizedBox(height: 12),
-
-        // Products inventory
-        if (gameService.state.products.isEmpty ||
-            gameService.state.products.values.every(
-              (count) => count == 0,
-            ))
-          Expanded(
-            child: MessageDisplay.empty(
-              icon: Icons.inventory_2_outlined,
-              title: 'No Products to Sell',
-              subtitle: 'Build some products first to sell them here!',
-              actionLabel: widget.onSwitchTab != null
-                  ? 'Go to Build Products'
-                  : null,
-              onAction: widget.onSwitchTab != null
-                  ? () => widget.onSwitchTab!(1)
-                  : null,
-            ),
-          )
-        else
-          Expanded(
-            child: Builder(
-              builder: (context) {
-                final visibleTierEntries = gameService.productsByTier.entries
-                    .where((entry) => entry.value.any((product) {
-                      if (_selectedBranch != null && product.industryBranch != _selectedBranch) {
-                        return false;
-                      }
-                      return gameService.state.getProductCount(product.id) > 0;
-                    }))
-                    .toList();
-
-                if (visibleTierEntries.isEmpty) {
-                  return MessageDisplay.empty(
+        // Scrollable portfolio summary, auto-sell status, and product inventory
+        Expanded(
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    const SizedBox(height: 6),
+                    FinancialStatusDisplay(
+                      gameService: gameService,
+                      mode: FinancialDisplayMode.portfolio,
+                    ),
+                    const SizedBox(height: 6),
+                    AutoSellStatusCard(
+                      onOpenSetup: () => _openAutomationSetup(context),
+                    ),
+                    const SizedBox(height: 8),
+                  ],
+                ),
+              ),
+              if (!hasAnyStock)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: MessageDisplay.empty(
+                    icon: Icons.inventory_2_outlined,
+                    title: 'No Products to Sell',
+                    subtitle: 'Build some products first to sell them here!',
+                    actionLabel: widget.onSwitchTab != null
+                        ? 'Go to Build Products'
+                        : null,
+                    onAction: widget.onSwitchTab != null
+                        ? () => widget.onSwitchTab!(1)
+                        : null,
+                  ),
+                )
+              else if (visibleTierEntries.isEmpty)
+                SliverFillRemaining(
+                  hasScrollBody: false,
+                  child: MessageDisplay.empty(
                     icon: Icons.inventory_2_outlined,
                     title: _selectedBranch != null
                         ? 'No Products in This Branch'
@@ -421,34 +378,41 @@ class _SellProductsScreenState extends State<SellProductsScreen>
                         : 'Build some products first to sell them here!',
                     actionLabel: _selectedBranch != null
                         ? 'Show All Branches'
-                        : (widget.onSwitchTab != null ? 'Go to Build Products' : null),
+                        : (widget.onSwitchTab != null
+                            ? 'Go to Build Products'
+                            : null),
                     onAction: _selectedBranch != null
                         ? () => setState(() => _selectedBranch = null)
-                        : (widget.onSwitchTab != null ? () => widget.onSwitchTab!(1) : null),
-                  );
-                }
-
-                return ListView.builder(
+                        : (widget.onSwitchTab != null
+                            ? () => widget.onSwitchTab!(1)
+                            : null),
+                  ),
+                )
+              else
+                SliverPadding(
                   padding: EdgeInsets.fromLTRB(
                     16,
-                    16,
+                    4,
                     16,
                     gameService.stagedManifest.isNotEmpty ? 80 : 16,
                   ),
-                  itemCount: visibleTierEntries.length,
-                  itemBuilder: (context, index) {
-                    final entry = visibleTierEntries[index];
-                    return _buildEnhancedTierSection(
-                      context,
-                      gameService.getTierName(entry.key),
-                      entry.value,
-                      gameService,
-                    ) ?? const SizedBox.shrink();
-                  },
-                );
-              },
-            ),
+                  sliver: SliverList.builder(
+                    itemCount: visibleTierEntries.length,
+                    itemBuilder: (context, index) {
+                      final entry = visibleTierEntries[index];
+                      return _buildEnhancedTierSection(
+                            context,
+                            gameService.getTierName(entry.key),
+                            entry.value,
+                            gameService,
+                          ) ??
+                          const SizedBox.shrink();
+                    },
+                  ),
+                ),
+            ],
           ),
+        ),
 
         // Phase 11: Docked Commercial Dispatch Manifest Tray
         const ShippingManifestTray(),

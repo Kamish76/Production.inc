@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import '../constants/game_constants.dart';
 import '../services/production_game_service.dart';
 import 'grouped_production_item.dart';
 
@@ -56,11 +57,15 @@ class _ProductionStatusPanelState extends State<ProductionStatusPanel> {
 
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       margin: const EdgeInsets.symmetric(horizontal: 16),
       decoration: BoxDecoration(
-        color: Colors.orange[800],
+        color: AppColors.surface1,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: AppColors.accentAmber.withValues(alpha: 0.45),
+          width: 1.2,
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -73,10 +78,16 @@ class _ProductionStatusPanelState extends State<ProductionStatusPanel> {
             },
             child: Row(
               children: [
+                const Icon(
+                  Icons.precision_manufacturing,
+                  color: AppColors.accentAmber,
+                  size: 18,
+                ),
+                const SizedBox(width: 8),
                 const Text(
-                  'Active Productions:',
+                  'Active Productions',
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 15,
                     fontWeight: FontWeight.bold,
                     color: Colors.white,
                   ),
@@ -86,8 +97,8 @@ class _ProductionStatusPanelState extends State<ProductionStatusPanel> {
                   _isProductionExpanded
                       ? Icons.expand_less
                       : Icons.expand_more,
-                  color: Colors.white,
-                  size: 24,
+                  color: AppColors.accentAmber,
+                  size: 22,
                 ),
               ],
             ),

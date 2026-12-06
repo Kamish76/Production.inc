@@ -39,50 +39,42 @@ class ItemCard extends StatelessWidget {
     final bool isPinned = mode == ItemCardMode.build &&
         _isProduct &&
         gameService.isProductPinned(_product.id);
-    final Color baseCardColor = Colors.grey[850]!;
+    final Color baseCardColor = AppColors.surface1;
     final Color cardColor =
         isHighlighted
             ? Color.alphaBlend(
-                AppColors.productionActive.withValues(alpha: 0.22),
+                AppColors.accentAmber.withValues(alpha: 0.14),
                 baseCardColor,
               )
             : (isPinned
                 ? Color.alphaBlend(
-                    Colors.amber.withValues(alpha: 0.08),
+                    AppColors.accentAmber.withValues(alpha: 0.08),
                     baseCardColor,
                   )
                 : baseCardColor);
     final Color borderColor =
         isHighlighted
-            ? AppColors.productionActive
+            ? AppColors.accentAmber
             : (isPinned
-                ? Colors.amberAccent
-                : _getBorderColor());
-    final double borderOpacity = isHighlighted ? 0.85 : (isPinned ? 0.7 : 0.3);
+                ? AppColors.accentAmber
+                : AppColors.borderSubtle);
+    final double borderOpacity = isHighlighted ? 0.85 : (isPinned ? 0.65 : 1.0);
     final double borderWidth = (isHighlighted || isPinned) ? 1.5 : 1.0;
-    final double elevation = isHighlighted ? 12 : (isPinned ? 9 : 8);
-    final Color shadowColor =
-    isHighlighted
-      ? AppColors.productionActive.withValues(alpha: 0.45)
-      : (isPinned
-          ? Colors.amber.withValues(alpha: 0.25)
-          : Colors.black.withValues(alpha: 0.3));
 
     return RepaintBoundary(
       child: Card(
         color: cardColor,
         margin: const EdgeInsets.all(2),
-        elevation: elevation,
-        shadowColor: shadowColor,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           side: BorderSide(
             color: borderColor.withValues(alpha: borderOpacity),
             width: borderWidth,
           ),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(12),
           onTap: () => _handleCardTap(context),
           onLongPress: () => _showDetailsSheet(context),
           child: Container(
@@ -226,7 +218,9 @@ class ItemCard extends StatelessWidget {
           onTap: () => gameService.togglePinProduct(_product.id),
           borderRadius: BorderRadius.circular(8),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
+            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
             decoration: isPinned
                 ? BoxDecoration(
                     color: Colors.amber.withValues(alpha: 0.22),
@@ -515,7 +509,7 @@ class ItemCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
         child: Container(
           width: double.infinity,
-          height: 26,
+          height: 36,
           decoration: BoxDecoration(
             color: canStageMore && available > 0
                 ? Colors.purple.withValues(alpha: 0.15)
@@ -967,23 +961,6 @@ class ItemCard extends StatelessWidget {
   }
 
   // Helper methods
-  Color _getBorderColor() {
-    switch (mode) {
-      case ItemCardMode.buy:
-        final cost = _material.buyPrice * gameService.getBuyQuantityPreference(_material.id);
-        return gameService.state.canAfford(cost) ? Colors.green : Colors.red;
-      case ItemCardMode.sell:
-        final staged = gameService.getStagedQuantity(_product.id);
-        if (staged > 0) {
-          return Colors.purpleAccent;
-        }
-        final stockLevel = _getStockLevel();
-        return _getStockLevelColor(stockLevel);
-      case ItemCardMode.build:
-        return _canProduce ? Colors.green : Colors.red;
-    }
-  }
-
   String _getSubtitleText() {
     switch (mode) {
       case ItemCardMode.buy:
@@ -992,23 +969,6 @@ class ItemCard extends StatelessWidget {
         return '${formatCompactCurrency(_product.sellPrice)} each';
       case ItemCardMode.build:
         return '${(_product.productionTimeSeconds / 60).toStringAsFixed(1)}m';
-    }
-  }
-
-  // Stock level helpers for sell mode
-  String _getStockLevel() {
-    final available = gameService.state.getProductCount(_product.id);
-    if (available >= 20) return 'high';
-    if (available >= 5) return 'medium';
-    return 'low';
-  }
-
-  Color _getStockLevelColor(String stockLevel) {
-    switch (stockLevel) {
-      case 'high': return Colors.green[700]!;
-      case 'medium': return Colors.orange[700]!;
-      case 'low': return Colors.red[700]!;
-      default: return Colors.grey[700]!;
     }
   }
 

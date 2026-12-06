@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
+import 'constants/game_constants.dart';
 import 'screens/main_menu_screen.dart';
 import 'screens/main_game_screen.dart';
 import 'services/production_game_service.dart';
@@ -93,9 +94,20 @@ class _ProductionIncAppState extends State<ProductionIncApp>
             title: 'Production.INC',
             debugShowCheckedModeBanner: false,
             theme: ThemeData(
-              primarySwatch: Colors.blue,
+              useMaterial3: true,
               brightness: Brightness.dark,
               fontFamily: 'Roboto',
+              scaffoldBackgroundColor: AppColors.surface0,
+              colorScheme: const ColorScheme.dark(
+                primary: AppColors.accentSlateBlue,
+                secondary: AppColors.accentAmber,
+                tertiary: AppColors.accentEmerald,
+                surface: AppColors.surface1,
+                surfaceContainerHighest: AppColors.surface2,
+                outline: AppColors.borderSubtle,
+              ),
+              cardColor: AppColors.surface1,
+              dividerColor: AppColors.borderSubtle,
             ),
             routerConfig: _router,
             builder: (context, routerWidget) {

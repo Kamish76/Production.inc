@@ -57,32 +57,16 @@ class AutoSellStatusCard extends StatelessWidget {
         }
 
         return Container(
-          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
           decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [
-                const Color(0xFF22263C),
-                isEnabled
-                    ? const Color(0xFF1E2135)
-                    : const Color(0xFF191B2A),
-              ],
-            ),
-            borderRadius: BorderRadius.circular(14),
+            color: const Color(0xFF171F30),
+            borderRadius: BorderRadius.circular(12),
             border: Border.all(
               color: isEnabled
-                  ? Colors.purple.withValues(alpha: 0.35)
-                  : Colors.white12,
-              width: 1.2,
+                  ? const Color(0xFF22C55E).withValues(alpha: 0.4)
+                  : const Color(0xFF2B3954),
+              width: 1.0,
             ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.25),
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
           ),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
           child: Column(
@@ -170,19 +154,17 @@ class AutoSellStatusCard extends StatelessWidget {
                       ],
                     ),
                   ),
-                  // Master switch
-                  Transform.scale(
-                    scale: 0.8,
-                    child: Switch(
-                      value: isEnabled,
-                      activeThumbColor: Colors.purpleAccent,
-                      activeTrackColor: Colors.purple.withValues(alpha: 0.4),
-                      inactiveThumbColor: Colors.white38,
-                      inactiveTrackColor: Colors.white10,
-                      onChanged: machinesOwned > 0
-                          ? (_) => gameService.toggleAutoSell()
-                          : null,
-                    ),
+                  // Master switch (full native touch target)
+                  Switch(
+                    value: isEnabled,
+                    activeThumbColor: const Color(0xFF22C55E),
+                    activeTrackColor:
+                        const Color(0xFF22C55E).withValues(alpha: 0.35),
+                    inactiveThumbColor: Colors.white38,
+                    inactiveTrackColor: Colors.white10,
+                    onChanged: machinesOwned > 0
+                        ? (_) => gameService.toggleAutoSell()
+                        : null,
                   ),
                 ],
               ),
