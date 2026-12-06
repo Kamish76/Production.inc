@@ -147,11 +147,12 @@ class ItemCard extends StatelessWidget {
                 top: -4,
                 right: -4,
                 child: Container(
-                  width: 24,
-                  height: 24,
+                  constraints: const BoxConstraints(minWidth: 22, minHeight: 20),
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: Colors.grey[900]?.withValues(alpha: 0.9),
-                    shape: BoxShape.circle,
+                    color: Colors.grey[900]?.withValues(alpha: 0.92),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white24, width: 1),
                     boxShadow: const [
                       BoxShadow(
@@ -161,22 +162,26 @@ class ItemCard extends StatelessWidget {
                       ),
                     ],
                   ),
-                  child: Center(
-                    child: Text(
+                  child: Text(
+                    formatCompactCount(
                       _isMaterial
-                          ? '${gameService.state.getMaterialCount(_material.id)}'
-                          : '${gameService.state.getProductCount(_product.id)}',
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Colors.white),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                          ? gameService.state.getMaterialCount(_material.id)
+                          : gameService.state.getProductCount(_product.id),
                     ),
+                    style: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                    maxLines: 1,
+                    softWrap: false,
                   ),
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(width: 6),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,

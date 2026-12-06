@@ -287,6 +287,18 @@ void main() {
       expect(formatCompactCurrency(-2500.0), '-\$2.5k');
     });
 
+    test('formatCompactCount formats small and large counts cleanly', () {
+      expect(formatCompactCount(0), '0');
+      expect(formatCompactCount(425), '425');
+      expect(formatCompactCount(999), '999');
+      expect(formatCompactCount(1000), '1k');
+      expect(formatCompactCount(1200), '1.2k');
+      expect(formatCompactCount(12500), '12.5k');
+      expect(formatCompactCount(1500000), '1.5M');
+      expect(formatCompactCount(2000000000), '2B');
+      expect(formatCompactCount(-1200), '-1.2k');
+    });
+
     test('Auto-Buy skips locked Tier 3/4 materials and getNextMaterialToBuy respects tier lock', () {
       gameService.testSetState(
         gameService.state.copyWith(
