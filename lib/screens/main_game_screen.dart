@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/production_game_service.dart';
@@ -21,6 +22,7 @@ class MainGameScreen extends StatefulWidget {
 class _MainGameScreenState extends State<MainGameScreen> {
   late int _currentIndex;
   late PageController _pageController;
+  StreamSubscription<MpEarnedEvent>? _mpSub;
 
   late final List<Widget> _screens;
 
@@ -48,10 +50,62 @@ class _MainGameScreenState extends State<MainGameScreen> {
       ShippingScreen(onSwitchTab: _switchToTab),
       const ControlScreen(),
     ];
+    _mpSub = context
+        .read<ProductionGameService>()
+        .onMpEarned
+        .listen(_showMpEarnedSnackBar);
+  }
+
+  void _showMpEarnedSnackBar(MpEarnedEvent event) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        backgroundColor: const Color(0xFF3B1D5E),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+        content: Row(
+          children: [
+            const Icon(Icons.auto_awesome, color: Colors.purpleAccent, size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '+${event.amount} MP Earned!',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.bold,
+                      fontSize: 13,
+                    ),
+                  ),
+                  Text(
+                    event.source,
+                    style: TextStyle(
+                      color: Colors.purple[100],
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        action: _currentIndex != 4
+            ? SnackBarAction(
+                label: 'View',
+                textColor: Colors.purpleAccent,
+                onPressed: () => _switchToTab(4),
+              )
+            : null,
+      ),
+    );
   }
 
   @override
   void dispose() {
+    _mpSub?.cancel();
     _pageController.dispose();
     super.dispose();
   }
