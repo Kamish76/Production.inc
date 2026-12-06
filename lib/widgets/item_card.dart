@@ -609,6 +609,14 @@ class ItemCard extends StatelessWidget {
     );
   }
 
+  static String _formatCompactCurrency(double amount) {
+    if (amount >= 1e9) return '\$${(amount / 1e9).toStringAsFixed(1)}B';
+    if (amount >= 1e6) return '\$${(amount / 1e6).toStringAsFixed(1)}M';
+    if (amount >= 1e3) return '\$${(amount / 1e3).toStringAsFixed(1)}k';
+    if (amount == amount.roundToDouble()) return '\$${amount.toStringAsFixed(0)}';
+    return '\$${amount.toStringAsFixed(2)}';
+  }
+
   Widget _buildManifestShortcutButton({
     required BuildContext context,
     required String label,
@@ -659,29 +667,40 @@ class ItemCard extends StatelessWidget {
               width: borderWidth,
             ),
           ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: labelColor,
-                ),
-                textAlign: TextAlign.center,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 2),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: labelColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    '+${_formatCompactCurrency(revenue)}',
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      fontSize: 9,
+                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      color: subtitleColor,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
-              const SizedBox(height: 1),
-              Text(
-                '+\$${revenue.toStringAsFixed(2)}',
-                style: TextStyle(
-                  fontSize: 8,
-                  fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                  color: subtitleColor,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
+            ),
           ),
         ),
       ),
