@@ -17,7 +17,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
     });
 
     test('should handle app lifecycle state changes correctly', () async {

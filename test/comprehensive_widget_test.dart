@@ -20,7 +20,7 @@ void main() {
     });
 
     tearDown(() async {
-      await gameService.dispose();
+      gameService.dispose();
     });
 
     testWidgets('Main game screen loads without errors', (WidgetTester tester) async {

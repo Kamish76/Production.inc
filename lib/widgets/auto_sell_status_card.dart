@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../models/auto_sell_preview.dart';
 import '../services/production_game_service.dart';
-import 'auto_sell_setup_sheet.dart';
+import 'machine_setup_view.dart';
 
 /// Compact live status banner placed at the top of the Storefront tab.
 /// Displays master on/off switch, owned machines/speed, live queue ticker,
@@ -197,7 +197,7 @@ class AutoSellStatusCard extends StatelessWidget {
                   // Next action ticker
                   Expanded(
                     child: InkWell(
-                      onTap: onOpenSetup ?? () => AutoSellSetupSheet.show(context),
+                      onTap: onOpenSetup ?? () => MachineSetupView.showSheet(context),
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
                         padding: const EdgeInsets.symmetric(vertical: 2),
@@ -254,7 +254,7 @@ class AutoSellStatusCard extends StatelessWidget {
 
                   // Setup button
                   InkWell(
-                    onTap: onOpenSetup ?? () => AutoSellSetupSheet.show(context),
+                    onTap: onOpenSetup ?? () => MachineSetupView.showSheet(context),
                     borderRadius: BorderRadius.circular(8),
                     child: Container(
                       padding: const EdgeInsets.symmetric(

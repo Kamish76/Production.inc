@@ -736,20 +736,18 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     int rank,
     int capacity,
   ) {
-    final product = GameData.products.firstWhere(
-      (p) => p.id == productId,
-      orElse: () => game.Product(
-        id: productId,
-        name: productId,
-        description: '',
-        sellPrice: 0,
-        emoji: '📦',
-        requiredMaterials: const {},
-        productionTimeSeconds: 1,
-        baseShippingTimeSeconds: 0,
-        levelId: game.ProductLevel.basicParts,
-      ),
-    );
+    final product = GameData.getProduct(productId) ??
+        game.Product(
+          id: productId,
+          name: productId,
+          description: '',
+          sellPrice: 0,
+          emoji: '📦',
+          requiredMaterials: const {},
+          productionTimeSeconds: 1,
+          baseShippingTimeSeconds: 0,
+          levelId: game.ProductLevel.basicParts,
+        );
 
     final currentCount = (gameService.state.products[productId] ?? 0) +
         gameService.state.activeProductions
@@ -1071,20 +1069,18 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     required VoidCallback onMoveDown,
     required VoidCallback onRemove,
   }) {
-    final product = GameData.products.firstWhere(
-      (p) => p.id == productId,
-      orElse: () => game.Product(
-        id: productId,
-        name: productId,
-        description: '',
-        sellPrice: 0,
-        emoji: '📦',
-        requiredMaterials: const {},
-        productionTimeSeconds: 1,
-        baseShippingTimeSeconds: 0,
-        levelId: game.ProductLevel.basicParts,
-      ),
-    );
+    final product = GameData.getProduct(productId) ??
+        game.Product(
+          id: productId,
+          name: productId,
+          description: '',
+          sellPrice: 0,
+          emoji: '📦',
+          requiredMaterials: const {},
+          productionTimeSeconds: 1,
+          baseShippingTimeSeconds: 0,
+          levelId: game.ProductLevel.basicParts,
+        );
 
     final currentCount = (gameService.state.products[productId] ?? 0) +
         gameService.state.activeProductions
@@ -1182,20 +1178,18 @@ class _BuildProductsScreenState extends State<BuildProductsScreen> {
     required String productId,
     required VoidCallback onAdd,
   }) {
-    final product = GameData.products.firstWhere(
-      (p) => p.id == productId,
-      orElse: () => game.Product(
-        id: productId,
-        name: productId,
-        description: '',
-        sellPrice: 0,
-        emoji: '📦',
-        requiredMaterials: const {},
-        productionTimeSeconds: 1,
-        baseShippingTimeSeconds: 0,
-        levelId: game.ProductLevel.basicParts,
-      ),
-    );
+    final product = GameData.getProduct(productId) ??
+        game.Product(
+          id: productId,
+          name: productId,
+          description: '',
+          sellPrice: 0,
+          emoji: '📦',
+          requiredMaterials: const {},
+          productionTimeSeconds: 1,
+          baseShippingTimeSeconds: 0,
+          levelId: game.ProductLevel.basicParts,
+        );
 
     return InkWell(
       onTap: onAdd,
