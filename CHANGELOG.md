@@ -2,6 +2,38 @@
 
 All notable changes to Production.Inc will be documented in this file.
 
+## [3.0.0] - 2026-12-06
+
+### 🚀 MAJOR RELEASE: Version 3.0.0 — Progression Overhaul, Persistence Hardening & UI Polish (`3.0.0+30`)
+**STATUS**: ✅ COMPLETED — Complete 5-tier factory progression overhaul with HUB Milestones, Macro Project Phases, Milestone Points Upgrade Tree, PTE Industry Mastery, Web & SQLite persistence hardening, and a unified dark-slate UI polish pass.
+
+### 🏗️ 5-Tier Progression, HUB Milestones & Macro Project Phases
+- **5 Factory Tiers**: Expanded progression through *Tier 1 (Garage Workshop)* → *Tier 2 (Light Assembly Facility)* → *Tier 3 (Precision Tech Plant)* → *Tier 4 (Megafactory Cleanroom)* → *Tier 5 (Orbital & Quantum Foundry)* with SQLite schema v19 migration.
+- **HUB Milestones & Macro Project Phases**: Added selectable per-tier HUB Milestones (+1 MP each) and Macro Project Phases (+3 MP each) using dedicated Project Assembly Parts (*Modular Frame*, *Power Harness*, *Control Unit*, *Thermal Cell*, *Autonomous Core*, *Fusion Array*, *Orbital Relay*).
+- **Balanced Project Part Sales**: Assigned slim ~1.36x–1.51x raw-material-cost sell prices to all 7 Project Assembly Parts and enabled full production, storefront, manifest, and Auto-Sell Machine Setup visibility across all 46 catalog products.
+
+### 🌟 Milestone Points, 3-Branch Upgrade Tree & PTE Mastery
+- **Single-Currency Milestone Points (MP)**: Replaced legacy R&D Science Points with Milestone Points earned from HUB Milestones, Project Phases, and Industry Mastery, complete with floating MP earned notifications and direct SnackBar navigation to **Control → Upgrades**.
+- **3-Branch Upgrade Tree**: Added `OEM Parts`, `Core Factory`, and `Retail Brand` upgrade branches with prerequisite trees and confirmation-gated `Respec`.
+- **PTE-Normalized Industry Mastery**: Added Production-Time-Equivalent (PTE) mastery progression across Consumer Tech, Robotics, and Clean Energy branches.
+- **Tiered B2B Contracts**: Rebalanced B2B contract XP, exponential standing thresholds, and tier-gated contract slot refills.
+
+### 💾 Persistence, Audit Hardening & Cross-Platform Save Support
+- **15 Codebase Audit Fixes**: Hardened v1–v19 SQLite save compatibility, IPO full-state reset integrity, auto-buy locks, palletizing, and preview pricing.
+- **Web Save Persistence**: Added Chrome `SharedPreferences` save persistence, pre-load save guards (`_isLoaded`), and fixed port `8080` web-server workflow (`run_web.sh`) to preserve `localStorage` across sessions.
+- **Auto-Build Scaling**: Decoupled enqueue potential from throughput batch size and scaled auto-build enqueue potential to 3 units per machine.
+
+### 🎨 Impeccable UI & Release Polish
+- **Unified Dark-Slate Surface System**: Standardized `ColorScheme` and `AppColors` surfaces (`surface0`/`1`/`2`) with emerald/amber/slate-blue accents across `MainMenuScreen`, `ItemCard`, `ProductionStatusPanel`, and `MachineCard`.
+- **Compact Currency & Inventory Badges**: Shared compact currency (`$1k`, `$1.5M`) and compact inventory count pills (`1.2k`) across Buy, Build, Sell, Machine, Tier, and Fleet UI with zero RenderFlex overflow.
+- **HUD & Navigation Safety**: Enabled universal `ScreenHeader` cash pill with tabular figures, sliver-based scrolling on Buy Materials & Storefront, fulfillable B2B badge on Sell, locked root `PageView` swipe, and enlarged mobile tap targets.
+- **Community Link**: Unified Discord invite links across Main Menu and Settings.
+
+### 🛡️ Verification & Quality Baseline
+- **Static Analysis**: **0 Warnings / 0 Errors / 0 Lints** (`flutter analyze`).
+- **Automated Test Suite**: **100% Green** across unit, widget, persistence migration, and 10-run economy simulation tests.
+- **Signed Android App Bundle**: Verified release `.aab` build (`versionCode = 30`, `versionName = "3.0.0"`).
+
 ## [2.0.0] - 2026-09-27
 
 ### 🚀 MAJOR RELEASE: Version 2.0 (v2.0 Major Update)

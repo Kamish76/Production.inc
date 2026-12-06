@@ -1,7 +1,7 @@
 # 📋 Production.INC — Master Release & Quarterly Maintenance Checklist (`CHECKLIST.md`)
 
 > **Document Status**: 🟢 **Active Master Checklist**  
-> **Target Version**: Version 2.0.0 Final Release Candidate (`2.0.0+20`)  
+> **Target Version**: Version 3.0.0 Release Candidate (`3.0.0+30`)  
 > **Platform**: Google Play Console (Android) & Offline Single-Player  
 > **Purpose**: Serves as the single master checklist for pre-launch deliverables, release packaging, and recurring **quarterly maintenance reviews**.
 
@@ -22,10 +22,10 @@ These are the remaining actionable tasks before launching on the Google Play Sto
 - [x] Ignore keystore files (`*.jks`, `*.keystore`, `*.p12`, `*.cer`) and `android/key.properties` in [`.gitignore`](file:///.gitignore).
 - [x] Configure R8 minification, resource shrinking, and ProGuard keep rules in [`android/app/build.gradle.kts`](file:///android/app/build.gradle.kts) and [`proguard-rules.pro`](file:///android/app/proguard-rules.pro).
 - [x] Configure Android 13+ Material You monochrome adaptive icon in [`launcher_icon.xml`](file:///android/app/src/main/res/mipmap-anydpi-v26/launcher_icon.xml).
-- [ ] **Setup `android/key.properties`**:
+- [x] **Setup `android/key.properties`**:
   - Copy [`android/key.properties.template`](file:///android/key.properties.template) to `android/key.properties`.
   - Provide valid credentials (`storePassword`, `keyPassword`, `keyAlias`, `storeFile`).
-- [ ] **Build Release Android App Bundle (AAB)**:
+- [x] **Build Release Android App Bundle (AAB)**:
   ```bash
   flutter build appbundle --release --obfuscate --split-debug-info=build/app/outputs/symbols
   ```
@@ -42,19 +42,19 @@ These are the remaining actionable tasks before launching on the Google Play Sto
   - [ ] 3. Logistics Fleet Operations (Bikes, Vans, Trucks, Planes in transit)
   - [ ] 4. Control Center Automation (Auto-Buy, Auto-Build, Auto-Sell dispatchers)
   - [ ] 5. B2B Corporate Contracts (Retail & Manufacturing requisitions with client reputation)
-  - [ ] 6. R&D Lab & Tech Tree (Speed perks, material science, deconstruction bay)
+  - [ ] 6. Milestone Upgrade Tree & Mastery (3-branch MP perks, HUB Milestones, Project Phases)
   - [ ] 7. Wall Street Prestige & IPO (Golden Shares valuation & opening bell)
   - [ ] 8. 100% Offline Gameplay (Zero ads, zero data connection needed)
 
 ### 1.3 Store Listing Copywriting
 - [ ] **App Title**: `Production.Inc: Factory Tycoon` ($\le$ 30 chars).
 - [ ] **Short Description**: `Build, automate, and ship! Run an industrial tycoon manufacturing empire.` ($\le$ 80 chars).
-- [ ] **Full Description**: Highlighting deep 4-tier factory progression, 80+ custom vector icons, corporate B2B contracts, R&D tech tree, and 100% offline single-player gameplay.
+- [ ] **Full Description**: Highlighting deep 5-tier factory progression, 80+ custom vector icons, corporate B2B contracts, Milestone Upgrade Tree & Project Phases, and 100% offline single-player gameplay.
 
 ### 1.4 Git Branch Merge & Final Release Tag
-- [ ] Commit all staged changes on `dev`.
-- [ ] Merge `dev` branch into `main`.
-- [ ] Tag git commit: `git tag -a v2.0.0 -m "Release v2.0.0 (Build 20)"`.
+- [ ] Commit all staged changes on `chore/release-v3.0.0`.
+- [ ] Merge `chore/release-v3.0.0` into `main` (`git merge --no-ff chore/release-v3.0.0`, keep local branch).
+- [ ] Tag git commit: `git tag -a v3.0.0 -m "Release v3.0.0 (Build 30)"`.
 - [ ] Push to remote: `git push origin main --tags`.
 
 ---

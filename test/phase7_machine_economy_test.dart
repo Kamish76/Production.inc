@@ -352,7 +352,7 @@ void main() {
         expect(bought, isTrue);
       });
 
-      testWidgets('Salvage button is disabled when canSalvage is false', (WidgetTester tester) async {
+      testWidgets('Salvage button is hidden when canSalvage is false', (WidgetTester tester) async {
         await tester.pumpWidget(
           const MaterialApp(
             home: Scaffold(
@@ -375,10 +375,8 @@ void main() {
           ),
         );
 
-        final salvageButtonFinder = find.widgetWithIcon(IconButton, Icons.recycling);
-        expect(salvageButtonFinder, findsOneWidget);
-        final salvageButton = tester.widget<IconButton>(salvageButtonFinder);
-        expect(salvageButton.onPressed, isNull);
+        final salvageButtonFinder = find.widgetWithIcon(OutlinedButton, Icons.recycling);
+        expect(salvageButtonFinder, findsNothing);
       });
 
       testWidgets('Salvage button shows confirmation dialog and Cancel dismisses it', (WidgetTester tester) async {
@@ -407,7 +405,7 @@ void main() {
           ),
         );
 
-        final salvageButtonFinder = find.widgetWithIcon(IconButton, Icons.recycling);
+        final salvageButtonFinder = find.widgetWithIcon(OutlinedButton, Icons.recycling);
         expect(salvageButtonFinder, findsOneWidget);
 
         // Tap salvage button to open dialog
@@ -417,9 +415,9 @@ void main() {
         // Verify AlertDialog elements
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.text('Salvage Machine'), findsOneWidget);
-        expect(find.text('Salvage 1 Machine for +\$575.00?'), findsOneWidget);
+        expect(find.text('Salvage 1 Machine for +\$575?'), findsOneWidget);
         expect(find.text('Cancel'), findsOneWidget);
-        expect(find.text('Salvage'), findsOneWidget);
+        expect(find.widgetWithText(TextButton, 'Salvage'), findsOneWidget);
 
         // Tap Cancel
         await tester.tap(find.text('Cancel'));
@@ -456,14 +454,14 @@ void main() {
           ),
         );
 
-        await tester.tap(find.widgetWithIcon(IconButton, Icons.recycling));
+        await tester.tap(find.widgetWithIcon(OutlinedButton, Icons.recycling));
         await tester.pumpAndSettle();
 
         expect(find.byType(AlertDialog), findsOneWidget);
-        expect(find.text('Salvage 1 Machine for +\$500.00?'), findsOneWidget);
+        expect(find.text('Salvage 1 Machine for +\$500?'), findsOneWidget);
 
         // Tap Salvage action
-        await tester.tap(find.text('Salvage'));
+        await tester.tap(find.widgetWithText(TextButton, 'Salvage'));
         await tester.pumpAndSettle();
 
         // Dialog dismissed and onSalvage called
@@ -493,15 +491,15 @@ void main() {
         expect(find.text('Buy Machine (\$1150)'), findsOneWidget);
 
         // Salvage value for count 1 is 500.0
-        final salvageButtonFinder = find.widgetWithIcon(IconButton, Icons.recycling);
+        final salvageButtonFinder = find.widgetWithIcon(OutlinedButton, Icons.recycling);
         expect(salvageButtonFinder, findsOneWidget);
 
         // Tap salvage
         await tester.tap(salvageButtonFinder);
         await tester.pumpAndSettle();
 
-        expect(find.text('Salvage 1 Machine for +\$500.00?'), findsOneWidget);
-        await tester.tap(find.text('Salvage'));
+        expect(find.text('Salvage 1 Machine for +\$500?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Salvage'));
         await tester.pumpAndSettle();
 
         // Service should reflect salvage
@@ -534,12 +532,12 @@ void main() {
         expect(find.text('Buy Machine (\$1322)'), findsOneWidget);
 
         // Salvage value for machine 2 is 575.0
-        final salvageBtn = find.widgetWithIcon(IconButton, Icons.recycling);
+        final salvageBtn = find.widgetWithIcon(OutlinedButton, Icons.recycling);
         await tester.tap(salvageBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('Salvage 1 Machine for +\$575.00?'), findsOneWidget);
-        await tester.tap(find.text('Salvage'));
+        expect(find.text('Salvage 1 Machine for +\$575?'), findsOneWidget);
+        await tester.tap(find.widgetWithText(TextButton, 'Salvage'));
         await tester.pumpAndSettle();
 
         expect(gameService.state.autoBuildMachinesOwned['basicParts'], 1);

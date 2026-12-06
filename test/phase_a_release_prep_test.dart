@@ -621,7 +621,7 @@ void main() {
       expect(gameService.state.isCodeRedeemed('PRODUCTION2026'), isTrue);
     });
 
-    testWidgets('SettingsScreen displays all 15 developer controls when unlocked',
+    testWidgets('SettingsScreen displays all 13 developer controls when unlocked',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1200, 5000);
       tester.view.devicePixelRatio = 1.0;
@@ -642,14 +642,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify all 15 dev controls
+      // Verify all active dev controls
       expect(find.textContaining('Cycle Factory Tier'), findsOneWidget);
       expect(find.textContaining('Cycle Fleet Tier'), findsOneWidget);
       expect(find.textContaining('Boost Corporate Reputation'), findsOneWidget);
       expect(find.textContaining('Refresh Corporate Contracts'), findsOneWidget);
-      expect(find.textContaining('Add Research Points'), findsOneWidget);
-      expect(find.textContaining('Reset Maintenance Wear'), findsOneWidget);
-      expect(find.textContaining('Simulate Critical Wear'), findsOneWidget);
+      expect(find.textContaining('Add Milestone Points'), findsOneWidget);
       expect(find.textContaining('Add Golden Shares'), findsOneWidget);
       expect(find.textContaining('Add \$1,000,000 Cash'), findsOneWidget);
       expect(find.text('Add Money'), findsOneWidget);
@@ -715,11 +713,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final discordButtonFinder = find.widgetWithText(ElevatedButton, 'Join Discord Community');
+      final discordButtonFinder = find.widgetWithText(OutlinedButton, 'Join Discord Community');
       expect(discordButtonFinder, findsOneWidget);
 
-      final elevatedButton = tester.widget<ElevatedButton>(discordButtonFinder);
-      expect(elevatedButton.style?.backgroundColor?.resolve({}), equals(const Color(0xFF5865F2)));
+      final discordIcon = tester.widget<Icon>(find.byIcon(Icons.forum_outlined));
+      expect(discordIcon.color, equals(const Color(0xFF818CF8)));
     });
 
     testWidgets('Tapping Join Discord Community invokes launch logic',
@@ -732,7 +730,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // On non-Android test platform, tapping shows SnackBar with Discord invite url
-      final discordButtonFinder = find.widgetWithText(ElevatedButton, 'Join Discord Community');
+      final discordButtonFinder = find.widgetWithText(OutlinedButton, 'Join Discord Community');
       await tester.tap(discordButtonFinder);
       await tester.pumpAndSettle();
 
@@ -975,7 +973,7 @@ void main() {
       await sqflite.databaseFactory.deleteDatabase(fullPath);
     });
 
-    testWidgets('Tapping all 15 developer controls in SettingsScreen executes correctly without throwing exceptions',
+    testWidgets('Tapping all 13 developer controls in SettingsScreen executes correctly without throwing exceptions',
         (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1200, 8000);
       tester.view.devicePixelRatio = 1.0;

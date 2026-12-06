@@ -187,6 +187,13 @@ void main() {
 
     group('3. MachineCard Factory Constructors & ControlScreen Integration', () {
       testWidgets('MachineCard.autoBuy and MachineCard.autoBuild render within ControlScreen', (WidgetTester tester) async {
+        // Deploy 1 machine per type so capacity steppers are rendered
+        gameService.setAutoBuyMachineCount(1);
+        gameService.incrementAutoBuildMachines('basicParts');
+        gameService.incrementAutoBuildMachines('intermediate');
+        gameService.incrementAutoBuildMachines('complex');
+        gameService.incrementAutoBuildMachines('retail');
+
         await tester.pumpWidget(
           MaterialApp(
             home: ChangeNotifierProvider<ProductionGameService>.value(
