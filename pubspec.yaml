@@ -18,7 +18,7 @@ dependencies:
   sqflite_common_ffi: ^2.3.6
   android_intent_plus: ^6.0.0
   logger: ^2.6.2
-  flutter_svg: ^2.3.0
+  flutter_svg: ^2.5.1
 
 dev_dependencies:
   flutter_test:
