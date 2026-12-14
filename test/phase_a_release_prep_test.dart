@@ -793,7 +793,8 @@ void main() {
       gameService.redeemCode('PRODUCTION2026');
       expect(gameService.state.isCodeRedeemed('PRODUCTION2026'), isTrue);
 
-      // Set state to qualify for IPO ($1,000,000 net worth threshold)
+      // Set state to qualify for IPO (Factory Tier 4 + $1,000,000 net worth threshold)
+      await gameService.setFactoryTierForDev(4);
       gameService.addMoney(1000000.0);
       expect(gameService.state.canInitiateIPO, isTrue);
 

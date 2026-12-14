@@ -294,7 +294,7 @@ class MainMenuScreen extends StatelessWidget {
             style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
           ),
           content: const Text(
-            'Production.INC v3.0.0\n\n'
+            'Production.INC v3.1.0\n\n'
             'A business simulation game where you build and manage your production empire.\n\n'
             'Developed with Flutter\n\n'
             '© 2026 Production.INC Game Studio',

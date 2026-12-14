@@ -32,22 +32,22 @@ void main() {
     });
 
     test('Production time scales with Prestige Golden Shares speed multiplier', () {
-      // 10 Golden Shares = +100% speed -> 2.0x multiplier
+      // 10 Golden Shares = +30% speed -> 1.30x multiplier
       gameService.devAddGoldenShares(10);
-      expect(gameService.state.prestigeSpeedMultiplier, 2.0);
+      expect(gameService.state.prestigeSpeedMultiplier, closeTo(1.30, 0.001));
 
       const baseTime = 5.0;
       final adjustedTime = gameService.getAdjustedProductionTime('wires', baseTime);
-      expect(adjustedTime, equals(2.5),
-          reason: '5.0s / 2.0x = 2.5s');
+      expect(adjustedTime, closeTo(5.0 / 1.30, 0.01),
+          reason: '5.0s / 1.30x ≈ 3.85s');
     });
 
-    test('Extreme speed multiplier respects lower clamp bound (0.1s minimum)', () {
-      // 1000 Golden Shares = extreme multiplier
+    test('Extreme speed multiplier respects prestige 2.5x cap and lower clamp bound (0.1s minimum)', () {
+      // 1000 Golden Shares caps at 2.5x permanent speed multiplier
       gameService.devAddGoldenShares(1000);
-      expect(gameService.state.prestigeSpeedMultiplier, greaterThan(10.0));
+      expect(gameService.state.prestigeSpeedMultiplier, equals(2.5));
 
-      const baseTime = 3.0;
+      const baseTime = 0.2;
       final adjustedTime = gameService.getAdjustedProductionTime('box', baseTime);
       expect(adjustedTime, greaterThanOrEqualTo(0.1),
           reason: 'Production time should never drop below safe minimum 0.1s');
