@@ -2,6 +2,15 @@
 
 All notable changes to Production.Inc will be documented in this file.
 
+## [3.1.0] - 2026-12-14
+
+### ⚖️ MINOR RELEASE: Version 3.1.0 — Economy Balance Pass, Upgrade Tree Rebalance & Prestige Overhaul (`3.1.0+31`)
+- **Upgrade Tree Balance**: Rebalanced `Vertical Integration` (`+3/5/8%` per shared rank), `Throughput Overdrive` (`+3/6/10` cap & `1.08/1.16/1.25x` speed), `Brand Equity` (`1.12/1.24/1.38x`), `Express Finishing` (`1.12/1.25/1.40x`), and `High-Speed Stamping` (`+1/2/4`), bringing max Retail stack from `3.30x × 4.95x` to `1.93x × 2.45x`; buffed weak nodes (`Just-In-Time Assembly`, `Lean Scrap Recovery`, `Compact Palletizing`) for lower MP costs.
+- **Tier 5 B2B Bounty Fix**: Added explicit Tier 5 base bounty (`$165,000`), resolving the `$60k → $5k` fallthrough regression and cutting Casual T5 pacing from `33.78h` to `5.31h`.
+- **Prestige (IPO) Overhaul**: Gated IPO to Factory Tier 4+ with dynamic Net Worth threshold (`$1M * 2^prestigeCount`, capped at `$10M`) or Phase 4 completion; switched Golden Shares to diminishing-returns `floor(3*sqrt(NW/$1M)) + floor(2*sqrt(Rev/$1M)) + PhaseBonus (2/6/15)`; switched permanent build speed to `+3%` per lifetime share capped at `2.5x`; rebalanced Venture Perk costs (`4 / 6 / 12 / 16`).
+- **Retail Margin Fix**: Raised `Autonomous Delivery Bot` sell price from `$1,650` (`-33.6%` vs components) to `$3,450` (`+38.8%` value-add).
+- **Economy Progression Calculator**: Aligned `EconomyCalculator` with live Auto-Buy Intake, per-category machine caps, geometric machine pricing (`1000 * 1.15^n`), and two-stage Auto-Build throughput, plus 5-playstyle & 12-node OP audit (`0` economy anomalies, `490/490` tests passed).
+
 ## [3.0.0] - 2026-12-06
 
 ### 🚀 MAJOR RELEASE: Version 3.0.0 — Progression Overhaul, Persistence Hardening & UI Polish (`3.0.0+30`)

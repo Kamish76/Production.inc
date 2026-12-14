@@ -118,6 +118,7 @@ void main() {
       try {
         service.testSetState(
           service.state.copyWith(
+            factoryTier: 4,
             money: 2000000.0,
             products: const {'box': 10},
           ),

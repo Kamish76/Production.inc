@@ -146,12 +146,12 @@ void main() {
       );
     });
 
-    test('Anomaly scanner detects known Tier 5 B2B bounty regression', () {
+    test('Anomaly scanner reports zero CRITICAL or WARNING economy anomalies after balance pass', () {
       final report = EconomyCalculator.analyze();
-      final hasBountyRegression = report.anomalies.any(
-        (a) => a.category == 'B2B Bounty Regression',
+      final criticalOrWarning = report.anomalies.where(
+        (a) => a.severity == 'CRITICAL' || a.severity == 'WARNING',
       );
-      expect(hasBountyRegression, isTrue);
+      expect(criticalOrWarning, isEmpty);
     });
 
     test('Upgrade Tree playstyle comparison & 12-node OP audit produce valid rankings', () {
@@ -172,7 +172,14 @@ void main() {
 
       final impacts = EconomyCalculator.analyzeUpgradeNodeImpacts();
       expect(impacts.length, equals(GameData.upgradeNodes.length));
-      expect(impacts.any((n) => n.rating == 'OP'), isTrue);
+      // Post-nerf: no single node should exceed 2.5x isolated Retail cashflow
+      for (final node in impacts) {
+        expect(
+          node.retailCraftMultiplier,
+          lessThan(2.5),
+          reason: '${node.nodeName} should not exceed 2.5x isolated Retail multiplier',
+        );
+      }
     });
 
     test('Headless calibration check: Tier 1 live ProductionGameService aligns with analytical rate', () {

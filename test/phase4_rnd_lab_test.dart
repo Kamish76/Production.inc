@@ -90,10 +90,10 @@ void main() {
       // Prerequisite enforced: cannot buy lean_scrap_recovery before high_speed_stamping
       expect(await gameService.purchaseUpgrade('lean_scrap_recovery'), isFalse);
 
-      // Buy high_speed_stamping (cost 1 MP) -> increases OEM enqueue potential
+      // Buy high_speed_stamping (cost 1 MP) -> increases OEM enqueue potential (+1 at Lv 1)
       expect(await gameService.purchaseUpgrade('high_speed_stamping'), isTrue);
       expect(gameService.state.milestonePoints, 4);
-      expect(gameService.state.oemExtraBuildsPerTick, 2);
+      expect(gameService.state.oemExtraBuildsPerTick, 1);
 
       // Now prerequisite met
       expect(await gameService.purchaseUpgrade('lean_scrap_recovery'), isTrue);
@@ -200,13 +200,14 @@ void main() {
     });
 
     test('IPO preserves Industry Mastery XP & Client Reputation while resetting Milestones & Upgrades', () async {
-      await gameService.setFactoryTierForDev(3);
+      await gameService.setFactoryTierForDev(4);
       gameService.devAddMilestonePoints(5);
       await gameService.purchaseUpgrade('high_speed_stamping');
       gameService.devAddReputation('apex_telecom', 250);
       gameService.testSetState(
         gameService.state.copyWith(
-          highestPhaseCompleted: 2,
+          money: 1500000.0,
+          highestPhaseCompleted: 3,
           completedMilestones: {'t1_packaging'},
           industryMasteryXp: {'consumerTech': 350},
           claimedMasteryMpLevels: {'consumerTech': 2},
@@ -336,8 +337,8 @@ void main() {
       gameService.devAddMilestonePoints(10);
       await gameService.purchaseUpgrade('high_speed_stamping');
       await gameService.purchaseUpgrade('lean_scrap_recovery');
-      await gameService.purchaseUpgrade('compact_palletizing'); // 0.75x payload
-      await gameService.purchaseUpgrade('compact_palletizing'); // 0.50x payload
+      await gameService.purchaseUpgrade('compact_palletizing'); // 0.65x payload
+      await gameService.purchaseUpgrade('compact_palletizing'); // 0.40x payload
 
       gameService.testSetState(
         gameService.state.copyWith(
@@ -346,13 +347,13 @@ void main() {
         ),
       );
 
-      // 80 raw units (4x20) exceeds 60 without compression, but compresses to 40/60 with 0.50x
+      // 80 raw units (4x20) exceeds 60 without compression, but compresses to 32/60 with 0.40x
       expect(gameService.addToManifest('box', 20), isTrue);
       expect(gameService.addToManifest('wires', 20), isTrue);
       expect(gameService.addToManifest('circuits', 20), isTrue);
       expect(gameService.addToManifest('gears', 20), isTrue);
       expect(gameService.manifestTotalUnits, 80);
-      expect(gameService.manifestEffectivePayloadUnits, 40);
+      expect(gameService.manifestEffectivePayloadUnits, 32);
     });
 
     test('b2b_dispatch_desk immediately populates new B2B contract slot and brand_equity updates manifestTotalRevenue', () async {
@@ -367,12 +368,12 @@ void main() {
       expect(availableCount, 2); // 1 base + 1 from b2b_dispatch_desk
 
       // Test brand_equity reflected in manifestTotalRevenue
-      await gameService.purchaseUpgrade('brand_equity'); // +20% retail
+      await gameService.purchaseUpgrade('brand_equity'); // +12% retail
       gameService.testSetState(
         gameService.state.copyWith(products: {'speaker': 5}),
       );
       expect(gameService.addToManifest('speaker', 1), isTrue);
-      expect(gameService.manifestTotalRevenue, closeTo(146.0 * 1.20, 0.01));
+      expect(gameService.manifestTotalRevenue, closeTo(146.0 * 1.12, 0.01));
     });
   });
 }

@@ -14,6 +14,7 @@ GameState createTestState({
   double money = 100.0,
   int factoryTier = 1,
   int fleetTier = 1,
+  int highestPhaseCompleted = 0,
   int prestigeCount = 0,
   int goldenShares = 0,
   int lifetimeGoldenShares = 0,
@@ -30,6 +31,7 @@ GameState createTestState({
     money: money,
     factoryTier: factoryTier,
     fleetTier: fleetTier,
+    highestPhaseCompleted: highestPhaseCompleted,
     prestigeCount: prestigeCount,
     goldenShares: goldenShares,
     lifetimeGoldenShares: lifetimeGoldenShares,
@@ -62,9 +64,12 @@ void main() {
     group('1. Prestige Constants & Catalog Definitions', () {
       test('Thresholds and conversion rates match design specifications', () {
         expect(PrestigeConstants.ipoNetWorthThreshold, 1000000.0);
-        expect(PrestigeConstants.goldenShareNetWorthUnit, 100000.0);
-        expect(PrestigeConstants.goldenShareUnitsShippedUnit, 100);
-        expect(PrestigeConstants.speedBoostPerGoldenShare, 0.10);
+        expect(PrestigeConstants.ipoMaxNetWorthThreshold, 10000000.0);
+        expect(PrestigeConstants.ipoMinFactoryTier, 4);
+        expect(PrestigeConstants.goldenShareNetWorthUnit, 1000000.0);
+        expect(PrestigeConstants.goldenShareRevenueUnit, 1000000.0);
+        expect(PrestigeConstants.speedBoostPerGoldenShare, 0.03);
+        expect(PrestigeConstants.maxPrestigeSpeedMultiplier, 2.5);
         expect(PrestigeConstants.angelSeedCapitalAmount, 2500.0);
         expect(PrestigeConstants.quantumWarpSpeedBonus, 1.25);
       });
@@ -74,19 +79,19 @@ void main() {
 
         final instant = GameData.getPrestigePerk(PrestigeConstants.perkInstantMachines);
         expect(instant, isNotNull);
-        expect(instant!.goldenShareCost, 5);
+        expect(instant!.goldenShareCost, 4);
 
         final blueprints = GameData.getPrestigePerk(PrestigeConstants.perkPrototypeBlueprints);
         expect(blueprints, isNotNull);
-        expect(blueprints!.goldenShareCost, 10);
+        expect(blueprints!.goldenShareCost, 12);
 
         final angel = GameData.getPrestigePerk(PrestigeConstants.perkAngelSeedCapital);
         expect(angel, isNotNull);
-        expect(angel!.goldenShareCost, 8);
+        expect(angel!.goldenShareCost, 6);
 
         final warp = GameData.getPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch);
         expect(warp, isNotNull);
-        expect(warp!.goldenShareCost, 12);
+        expect(warp!.goldenShareCost, 16);
       });
 
       test('Tier 5 Quantum & Orbital products exist with valid values', () {
@@ -133,10 +138,11 @@ void main() {
         expect(state.pendingGoldenShares, 0);
       });
 
-      test('Qualifies for IPO at \$1,000,000 and calculates Golden Shares accurately', () {
-        // Net worth: $1,250,000 -> floor(1,250,000 / 100,000) = 12 shares
-        // Shipped units: 350 -> floor(350 / 100) = 3 shares
-        // Total pending: 12 + 3 = 15 Golden Shares
+      test('Qualifies for IPO at Tier 4+ and \$1,000,000 and calculates diminishing-returns Golden Shares accurately', () {
+        // Net worth: $1,250,000 -> floor(3 * sqrt(1.25)) = 3 shares
+        // Revenue: $4,000,000 -> floor(2 * sqrt(4.0)) = 4 shares
+        // Phase 3 -> +6 shares
+        // Total pending: 3 + 4 + 6 = 13 Golden Shares
         final history = [
           ShippingHistory(
             id: 'order_1',
@@ -145,32 +151,37 @@ void main() {
               ShippingItem(productId: 'camera', quantity: 150),
             ],
             completedTime: DateTime.now(),
-            totalRevenue: 19750.0,
+            totalRevenue: 4000000.0,
           ),
         ];
 
         final state = createTestState(
+          factoryTier: 4,
+          highestPhaseCompleted: 3,
           money: 1250000.0,
           shippingHistory: history,
         );
 
         expect(state.canInitiateIPO, true);
         expect(state.currentRunUnitsShipped, 350);
-        expect(state.currentRunRevenue, 19750.0);
-        expect(state.pendingGoldenShares, 15);
+        expect(state.currentRunRevenue, 4000000.0);
+        expect(state.pendingGoldenShares, 13);
       });
     });
 
     group('4. Build Speed Multiplier Mechanics', () {
-      test('Golden Shares grant +10% speed per share', () {
+      test('Golden Shares grant +3% speed per lifetime share, capped at 2.5x', () {
         final state0 = createTestState(goldenShares: 0);
         expect(state0.prestigeSpeedMultiplier, 1.0);
 
         final state5 = createTestState(goldenShares: 5);
-        expect(state5.prestigeSpeedMultiplier, 1.5);
+        expect(state5.prestigeSpeedMultiplier, closeTo(1.15, 0.001));
 
         final state10 = createTestState(goldenShares: 10);
-        expect(state10.prestigeSpeedMultiplier, 2.0);
+        expect(state10.prestigeSpeedMultiplier, closeTo(1.30, 0.001));
+
+        final state100 = createTestState(goldenShares: 100);
+        expect(state100.prestigeSpeedMultiplier, 2.5);
       });
 
       test('Production duration scales down with prestigeSpeedMultiplier in service', () {
@@ -178,13 +189,13 @@ void main() {
         final baseDuration = gameService.getAdjustedProductionTime('wires', 5.0);
         expect(baseDuration, 5.0);
 
-        // Grant 10 Golden Shares (+100% speed -> 2.0x speed multiplier)
+        // Grant 10 Golden Shares (+30% speed -> 1.30x speed multiplier)
         gameService.devAddGoldenShares(10);
         expect(gameService.state.goldenShares, 10);
-        expect(gameService.state.prestigeSpeedMultiplier, 2.0);
+        expect(gameService.state.prestigeSpeedMultiplier, closeTo(1.30, 0.001));
 
         final boostedDuration = gameService.getAdjustedProductionTime('wires', 5.0);
-        expect(boostedDuration, 2.5); // 5.0 / 2.0 = 2.5s
+        expect(boostedDuration, closeTo(5.0 / 1.30, 0.01));
       });
     });
 
@@ -199,14 +210,14 @@ void main() {
 
         // Cannot unlock when shares insufficient
         final warpPerk = GameData.getPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch)!;
-        expect(warpPerk.goldenShareCost, 12);
+        expect(warpPerk.goldenShareCost, 16);
         final cannotAfford = await gameService.unlockPrestigePerk(warpPerk.id);
         expect(cannotAfford, false);
 
-        // Successfully unlock Instant Machines (cost: 5)
+        // Successfully unlock Instant Machines (cost: 4)
         final success = await gameService.unlockPrestigePerk(PrestigeConstants.perkInstantMachines);
         expect(success, true);
-        expect(gameService.state.goldenShares, 5);
+        expect(gameService.state.goldenShares, 6);
         expect(gameService.state.hasPrestigePerk(PrestigeConstants.perkInstantMachines), true);
 
         // Cannot unlock already owned perk
@@ -218,7 +229,7 @@ void main() {
         // Fleet Tier 1 starts with 2 simultaneous shipments
         expect(gameService.state.maxSimultaneousShipments, 2);
 
-        gameService.devAddGoldenShares(15);
+        gameService.devAddGoldenShares(16);
         await gameService.unlockPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch);
 
         expect(gameService.state.hasPrestigePerk(PrestigeConstants.perkQuantumWarpDispatch), true);
@@ -254,25 +265,25 @@ void main() {
 
     group('6. Full IPO Execution & Reset/Persist Boundaries', () {
       test('IPO resets run inventory/tier but preserves Golden Shares and lifetime stats', () async {
-        // Set up rich corporate state
-        await gameService.setFactoryTierForDev(2);
+        // Set up rich corporate state at Factory Tier 4+
+        await gameService.setFactoryTierForDev(4);
         await gameService.setFleetTierForDev(2);
 
         // Set money to exactly $1.5M
         gameService.devSetMoney(1500000.0);
 
-        // Add 100 units shipped
+        // Add $1M revenue shipped
         final testOrder = ShippingHistory(
           id: 'hist_1',
           items: const [ShippingItem(productId: 'wires', quantity: 100)],
           completedTime: DateTime.now(),
-          totalRevenue: 400.0,
+          totalRevenue: 1000000.0,
         );
         gameService.devSetShippingHistory([testOrder]);
 
         expect(gameService.state.canInitiateIPO, true);
-        // $1.5M = 15 shares, 100 units = 1 share -> 16 shares
-        expect(gameService.state.pendingGoldenShares, 16);
+        // floor(3*sqrt(1.5)) = 3 + floor(2*sqrt(1.0)) = 2 -> 5 shares
+        expect(gameService.state.pendingGoldenShares, 5);
 
         // Initiate IPO
         final success = await gameService.initiateIPO();
@@ -293,11 +304,11 @@ void main() {
 
         // Persist boundaries
         expect(postIpoState.prestigeCount, 1);
-        expect(postIpoState.goldenShares, 16);
-        expect(postIpoState.lifetimeGoldenShares, 16);
+        expect(postIpoState.goldenShares, 5);
+        expect(postIpoState.lifetimeGoldenShares, 5);
         expect(postIpoState.lifetimeUnitsShipped, 100);
-        expect(postIpoState.lifetimeRevenue, 400.0);
-        expect(postIpoState.prestigeSpeedMultiplier, closeTo(2.6, 0.001)); // 1.0 + 16 * 0.1 = 2.6
+        expect(postIpoState.lifetimeRevenue, 1000000.0);
+        expect(postIpoState.prestigeSpeedMultiplier, closeTo(1.15, 0.001)); // 1.0 + 5 * 0.03 = 1.15
       });
 
       test('Angel Investor Seed Capital grants \$2,500 startup cash on subsequent IPOs', () async {
@@ -306,7 +317,8 @@ void main() {
         await gameService.unlockPrestigePerk(PrestigeConstants.perkAngelSeedCapital);
         expect(gameService.state.hasPrestigePerk(PrestigeConstants.perkAngelSeedCapital), true);
 
-        // Give enough cash to qualify for IPO
+        // Give Tier 4 + enough cash to qualify for IPO
+        await gameService.setFactoryTierForDev(4);
         gameService.devSetMoney(1000000.0);
         expect(gameService.state.canInitiateIPO, true);
 

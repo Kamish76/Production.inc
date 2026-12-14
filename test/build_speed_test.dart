@@ -31,7 +31,7 @@ void main() {
       final product = GameData.products.firstWhere((p) => p.id == productId);
       final baseTime = product.productionTimeSeconds;
 
-      // Unlock Factory Expansion + Throughput Overdrive Lv 3 (1.50x multiplier)
+      // Unlock Factory Expansion + Throughput Overdrive Lv 3 (1.25x multiplier)
       await gameService.setFactoryTierForDev(2);
       gameService.devAddMilestonePoints(10);
       await gameService.purchaseUpgrade('factory_expansion');
@@ -40,8 +40,8 @@ void main() {
       await gameService.purchaseUpgrade('throughput_overdrive');
 
       final adjustedTime = gameService.getAdjustedProductionTime(productId, baseTime);
-      expect(adjustedTime, closeTo(baseTime / 1.50, 0.01),
-          reason: 'Throughput Overdrive Lv 3 should accelerate craft duration by 1.50x');
+      expect(adjustedTime, closeTo(baseTime / 1.25, 0.01),
+          reason: 'Throughput Overdrive Lv 3 should accelerate craft duration by 1.25x');
     });
 
     test('getAdjustedProductionTime - scales with Prestige Golden Shares', () {
@@ -49,20 +49,20 @@ void main() {
       final product = GameData.products.firstWhere((p) => p.id == productId);
       final baseTime = product.productionTimeSeconds;
 
-      // 10 Golden Shares = 2.0x multiplier
+      // 10 Golden Shares = 1.30x multiplier (+3%/share)
       gameService.devAddGoldenShares(10);
-      expect(gameService.state.prestigeSpeedMultiplier, 2.0);
+      expect(gameService.state.prestigeSpeedMultiplier, closeTo(1.30, 0.001));
 
       final adjustedTime = gameService.getAdjustedProductionTime(productId, baseTime);
-      expect(adjustedTime, closeTo(baseTime / 2.0, 0.01),
-          reason: 'Prestige multiplier should cut production time in half');
+      expect(adjustedTime, closeTo(baseTime / 1.30, 0.01),
+          reason: 'Prestige multiplier should scale production time by 1.30x');
     });
 
     test('getAdjustedProductionTime - combines Throughput Overdrive and Prestige multiplicatively', () async {
       const productId = 'wires';
       const baseTime = 10.0;
 
-      // Throughput Overdrive Lv 3 -> 1.50x
+      // Throughput Overdrive Lv 3 -> 1.25x
       await gameService.setFactoryTierForDev(2);
       gameService.devAddMilestonePoints(10);
       await gameService.purchaseUpgrade('factory_expansion');
@@ -70,10 +70,10 @@ void main() {
       await gameService.purchaseUpgrade('throughput_overdrive');
       await gameService.purchaseUpgrade('throughput_overdrive');
 
-      // Golden Shares 2.0x
+      // Golden Shares 1.30x (+3% * 10)
       gameService.devAddGoldenShares(10);
 
-      const totalMultiplier = 1.50 * 2.0; // 3.00x
+      const totalMultiplier = 1.25 * 1.30; // 1.625x
       final adjustedTime = gameService.getAdjustedProductionTime(productId, baseTime);
 
       expect(adjustedTime, closeTo(baseTime / totalMultiplier, 0.01),

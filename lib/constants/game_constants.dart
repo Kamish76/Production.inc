@@ -468,8 +468,10 @@ class B2BContractConstants {
         return 22000.0;
       case 4:
         return 60000.0;
+      case 5:
+        return 165000.0;
       default:
-        return factoryTier * 1000.0;
+        return 165000.0 + (factoryTier - 5) * 50000.0;
     }
   }
 
@@ -529,17 +531,26 @@ class B2BContractConstants {
 
 /// Configuration for Prestige / IPO progression and perks
 class PrestigeConstants {
-  /// Net Worth threshold required to take Production.INC public
+  /// Base Net Worth threshold required to take Production.INC public
   static const double ipoNetWorthThreshold = 1000000.0;
 
-  /// Dollars of Net Worth per Golden Share earned upon IPO ($100,000 per share)
-  static const double goldenShareNetWorthUnit = 100000.0;
+  /// Maximum dynamic Net Worth threshold for repeat IPOs (prevents Phase 4 soft-lock)
+  static const double ipoMaxNetWorthThreshold = 10000000.0;
 
-  /// Units of products shipped per bonus Golden Share (1 share per 100 units)
-  static const int goldenShareUnitsShippedUnit = 100;
+  /// Minimum Factory Tier required to initiate an IPO
+  static const int ipoMinFactoryTier = 4;
 
-  /// Global production speed multiplier boost per Golden Share (+10% per share)
-  static const double speedBoostPerGoldenShare = 0.10;
+  /// Dollars of Net Worth per Golden Share scaling unit ($1M)
+  static const double goldenShareNetWorthUnit = 1000000.0;
+
+  /// Dollars of Run Revenue per Golden Share scaling unit ($1M)
+  static const double goldenShareRevenueUnit = 1000000.0;
+
+  /// Global production speed multiplier boost per lifetime Golden Share (+3% per share)
+  static const double speedBoostPerGoldenShare = 0.03;
+
+  /// Maximum permanent production speed multiplier from Golden Shares (2.5x at 50 shares)
+  static const double maxPrestigeSpeedMultiplier = 2.5;
 
   /// Startup cash granted when Angel Seed Capital perk is active
   static const double angelSeedCapitalAmount = 2500.0;

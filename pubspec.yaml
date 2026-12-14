@@ -2,7 +2,7 @@ name: game1
 description: "An Android game built with Flutter."
 publish_to: "none"
 
-version: 3.0.0+30
+version: 3.1.0+31
 
 environment:
   sdk: "^3.7.0"

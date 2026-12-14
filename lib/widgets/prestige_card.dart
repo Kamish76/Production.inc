@@ -246,7 +246,8 @@ class PrestigeCard extends StatelessWidget {
   Widget _buildIpoLaunchpadCard(BuildContext context) {
     final state = gameService.state;
     final netWorth = state.netWorth;
-    final progress = (netWorth / PrestigeConstants.ipoNetWorthThreshold).clamp(0.0, 1.0);
+    final ipoThreshold = state.nextIpoNetWorthThreshold;
+    final progress = (netWorth / ipoThreshold).clamp(0.0, 1.0);
     final canIPO = state.canInitiateIPO;
     final pendingShares = state.pendingGoldenShares;
 
@@ -373,7 +374,9 @@ class PrestigeCard extends StatelessWidget {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerRight,
                     child: Text(
-                      '${_formatCurrency(PrestigeConstants.ipoNetWorthThreshold - netWorth)} remaining',
+                      state.factoryTier < PrestigeConstants.ipoMinFactoryTier
+                          ? 'Requires Factory Tier ${PrestigeConstants.ipoMinFactoryTier}+'
+                          : '${_formatCurrency((ipoThreshold - netWorth).clamp(0.0, double.infinity))} remaining',
                       style: const TextStyle(fontSize: 11, color: Colors.white54),
                     ),
                   ),
@@ -503,7 +506,9 @@ class PrestigeCard extends StatelessWidget {
               label: Text(
                 canIPO
                     ? 'Ring Bell & Go Public (+$pendingShares 🌟)'
-                    : 'IPO Locked (Needs ${_formatCompact(PrestigeConstants.ipoNetWorthThreshold)})',
+                    : state.factoryTier < PrestigeConstants.ipoMinFactoryTier
+                        ? 'IPO Locked (Needs Tier ${PrestigeConstants.ipoMinFactoryTier}+ & ${_formatCompact(ipoThreshold)})'
+                        : 'IPO Locked (Needs ${_formatCompact(ipoThreshold)})',
                 style: const TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.bold,

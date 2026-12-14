@@ -1,5 +1,6 @@
 // Production.INC Game State
 
+import 'dart:math' as math;
 import 'game_models.dart';
 import 'game_data.dart';
 import 'auto_sell_log_entry.dart';
@@ -535,7 +536,7 @@ class GameState {
   int get effectiveThroughputLimit {
     final base = GameData.getFactoryTier(factoryTier).throughputLimit;
     final over = getUpgradeLevel('throughput_overdrive');
-    final bonus = over * 5;
+    final bonus = over == 1 ? 3 : (over == 2 ? 6 : (over >= 3 ? 10 : 0));
     return base + bonus;
   }
 
@@ -658,9 +659,13 @@ class GameState {
 
   bool hasPrestigePerk(String perkId) => unlockedPrestigePerks.contains(perkId);
 
-  /// Global production speed multiplier boosted by Golden Shares (+10% per share)
-  double get prestigeSpeedMultiplier =>
-      1.0 + (goldenShares * PrestigeConstants.speedBoostPerGoldenShare);
+  /// Global production speed multiplier boosted by lifetime Golden Shares
+  /// (+3% per lifetime share, capped at 2.5x so spending shares never penalizes speed)
+  double get prestigeSpeedMultiplier {
+    final effectiveShares = math.max(goldenShares, lifetimeGoldenShares);
+    return (1.0 + (effectiveShares * PrestigeConstants.speedBoostPerGoldenShare))
+        .clamp(1.0, PrestigeConstants.maxPrestigeSpeedMultiplier);
+  }
 
   /// Total market value of all materials currently held in inventory
   double get totalMaterialsMarketValue {
@@ -701,10 +706,18 @@ class GameState {
       totalProductsMarketValue +
       totalMachineCapitalValue;
 
-  /// Player qualifies for IPO after completing Phase 2 or exceeding $1,000,000 net worth
+  /// Dynamic Net Worth threshold for next IPO: $1M * 2^prestigeCount, capped at $10M
+  double get nextIpoNetWorthThreshold => math.min(
+        PrestigeConstants.ipoMaxNetWorthThreshold,
+        PrestigeConstants.ipoNetWorthThreshold *
+            math.pow(2, math.max(0, prestigeCount)).toDouble(),
+      );
+
+  /// Player qualifies for IPO at Factory Tier 4+ after reaching nextIpoNetWorthThreshold
+  /// or completing Phase 4 (prevents spending $10M on Phase 4 from soft-locking IPO)
   bool get canInitiateIPO =>
-      highestPhaseCompleted >= 2 ||
-      netWorth >= PrestigeConstants.ipoNetWorthThreshold;
+      factoryTier >= PrestigeConstants.ipoMinFactoryTier &&
+      (netWorth >= nextIpoNetWorthThreshold || highestPhaseCompleted >= 4);
 
   /// Total units shipped in current run
   int get currentRunUnitsShipped {
@@ -726,15 +739,23 @@ class GameState {
     return total;
   }
 
-  /// Projected Golden Shares earned upon conducting an IPO
+  /// Projected Golden Shares earned upon conducting an IPO (diminishing returns)
   int get pendingGoldenShares {
     if (!canInitiateIPO) return 0;
-    final fromNetWorth =
-        (netWorth / PrestigeConstants.goldenShareNetWorthUnit).floor();
-    final fromShipping =
-        (currentRunUnitsShipped / PrestigeConstants.goldenShareUnitsShippedUnit).floor();
-    final fromPhases = highestPhaseCompleted * 5;
-    return fromNetWorth + fromShipping + fromPhases;
+    final fromNetWorth = (3.0 *
+            math.sqrt(math.max(0.0, netWorth) /
+                PrestigeConstants.goldenShareNetWorthUnit))
+        .floor();
+    final fromRevenue = (2.0 *
+            math.sqrt(math.max(0.0, currentRunRevenue) /
+                PrestigeConstants.goldenShareRevenueUnit))
+        .floor();
+    final fromPhases = highestPhaseCompleted >= 4
+        ? 15
+        : (highestPhaseCompleted == 3
+            ? 6
+            : (highestPhaseCompleted == 2 ? 2 : 0));
+    return fromNetWorth + fromRevenue + fromPhases;
   }
 
   /// Serialize GameState to JSON map

@@ -1045,7 +1045,6 @@ class EconomyCalculator {
   static List<UpgradeNodeImpact> analyzeUpgradeNodeImpacts({
     int referenceTier = 4,
   }) {
-    final tierData = GameData.getFactoryTier(referenceTier);
     final unlocked = getUnlockedSellableProducts(referenceTier);
     final oemProducts = unlocked
         .where((p) =>
@@ -1062,10 +1061,7 @@ class EconomyCalculator {
       double combinedRate,
     }) evalState(GameState s) {
       final mach = math.min(s.effectiveMachineLimit, 25);
-      final thr = math.min(
-        s.effectiveThroughputLimit,
-        tierData.throughputLimit + (s.getUpgradeLevel('throughput_overdrive') * 5),
-      );
+      final thr = s.effectiveThroughputLimit;
       final autoBuyPerSec = autoBuyMaterialsPerSec(mach, thr);
 
       double bestOem = 0.0;
@@ -1175,16 +1171,16 @@ class EconomyCalculator {
 
       final special = switch (node.id) {
         'factory_expansion' => '+20 mach/cat, +120 AutoBuy cap',
-        'throughput_overdrive' => '+15 thr cap & 1.50x global spd',
+        'throughput_overdrive' => '+10 thr cap & 1.25x global spd',
         'b2b_dispatch_desk' => '+2 B2B slots, -40% refill CD',
-        'vertical_integration' => '+100% global spd & +100% retail price (5 shared)',
-        'high_speed_stamping' => '+6 Basic/Int enqueue/tick (3x enq)',
-        'lean_scrap_recovery' => '25% OEM mat refund',
+        'vertical_integration' => '+40% global spd & +40% retail price (5 shared)',
+        'high_speed_stamping' => '+4 Basic/Int enqueue/tick (2.33x enq)',
+        'lean_scrap_recovery' => '40% OEM mat refund',
         'oem_bulk_contracts' => '+100% Mfg B2B payout',
-        'compact_palletizing' => '2x OEM fleet batch size',
-        'brand_equity' => '+65% Retail sell price',
-        'jit_assembly' => '30% Retail ingredient save',
-        'express_finishing' => '+65% Retail build & ship spd',
+        'compact_palletizing' => '2.5x OEM fleet batch size',
+        'brand_equity' => '+38% Retail sell price',
+        'jit_assembly' => '50% Retail ingredient save',
+        'express_finishing' => '+40% Retail build & ship spd',
         'luxury_tenders' => '+55% Retail B2B payout',
         _ => '',
       };
@@ -1280,16 +1276,17 @@ class EconomyCalculator {
     }
     buf.writeln();
 
-    // 3. Multiplicative Synergy Stack Callout
+    // 3. Multiplicative Synergy Stack Callout (computed dynamically from live GameData)
+    final beMax = GameData.getUpgradeNode('brand_equity')?.effectValues.last ?? 1.0;
+    final viMax = 1.0 + 5 * (GameData.getUpgradeNode('vertical_integration')?.effectValues.last ?? 0.0);
+    final toMax = GameData.getUpgradeNode('throughput_overdrive')?.effectValues.last ?? 1.0;
+    final efMax = GameData.getUpgradeNode('express_finishing')?.effectValues.last ?? 1.0;
     buf.writeln('### 3. Multiplicative Synergy Stack Ceilings');
     buf.writeln(
-      '- **Retail Sell Price Stack:** `brand_equity` (1.65x) × `vertical_integration` (2.00x @ 5 shared) = **3.30x sell price** (amplifies net profit by **4x–6x** on 40–60% margin goods).',
+      '- **Retail Sell Price Stack:** `brand_equity` (${beMax.toStringAsFixed(2)}x) × `vertical_integration` (${viMax.toStringAsFixed(2)}x @ 5 shared) = **${(beMax * viMax).toStringAsFixed(2)}x sell price**.',
     );
     buf.writeln(
-      '- **Retail Build Speed Stack:** `throughput_overdrive` (1.50x) × `vertical_integration` (2.00x) × `express_finishing` (1.65x) = **4.95x craft speed** (before Prestige speed multiplier).',
-    );
-    buf.writeln(
-      '- **Throughput Double-Dip:** `throughput_overdrive` raises throughput cap (+15 → Lv 45) **AND** multiplies global build speed (1.50x), compounding batch size × clock speed.',
+      '- **Retail Build Speed Stack:** `throughput_overdrive` (${toMax.toStringAsFixed(2)}x) × `vertical_integration` (${viMax.toStringAsFixed(2)}x) × `express_finishing` (${efMax.toStringAsFixed(2)}x) = **${(toMax * viMax * efMax).toStringAsFixed(2)}x craft speed** (before Prestige speed multiplier).',
     );
 
     return buf.toString();
